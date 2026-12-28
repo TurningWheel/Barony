@@ -866,6 +866,12 @@ public:
 	void modHP(int amount); //Adds amount to HP.
 	int getHP();
 
+	// Stationary Rally zone. Its lifetime belongs to the current player entity.
+	real_t rallyX = 0, rallyY = 0;
+	Uint32 rallyStart = 0, rallyGeneration = 0;
+	int rallyManaTicks = 0;
+	void plantRally(real_t px, real_t py);
+	void updateCaptainAuras();
 	void setMP(int amount, bool updateClients = true);
 	int modMP(int amount, bool updateClients = true); //Adds amount to MP.
 	int getMP();

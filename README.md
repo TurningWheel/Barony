@@ -1,3 +1,9 @@
+# Barony team development
+
+Start with [Windows setup](SETUP.md) and the [team handbook](TEAM.md). Open the **Barony.code-workspace** file in the engine development worktree. See [architecture](ARCHITECTURE.md), [project status](PROJECT_STATUS.md), [testing checklist](TESTING.md) and [current limits](KNOWN_ISSUES.md). The public engine builds with synthetic loader tests. Access to the paired private repository is needed for team content development.
+
+## Original upstream notes
+
 ![Linux-CI_fmod_steam](https://github.com/TurningWheel/Barony/workflows/Linux-CI_fmod_steam/badge.svg) ![Linux-CI_fmod_steam_eos](https://github.com/TurningWheel/Barony/workflows/Linux-CI_fmod_steam_eos/badge.svg)
 
 # Update - 3rd October 2023

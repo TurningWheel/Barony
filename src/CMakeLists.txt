@@ -1,6 +1,8 @@
 list(APPEND GAME_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/main.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/init.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/ContentManager.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/Abilities.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/collision.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/light.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/maps.cpp"
@@ -118,6 +120,8 @@ list(APPEND GAME_SOURCES
 list(APPEND EDITOR_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/main.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/init.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/ContentManager.cpp"
+	"${CMAKE_CURRENT_SOURCE_DIR}/content/Abilities.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/light.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/buttons.cpp"
 	"${CMAKE_CURRENT_SOURCE_DIR}/cursors.cpp"

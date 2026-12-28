@@ -1016,7 +1016,8 @@ void saveAllScores(const std::string& scoresfilename)
 		fp->write(&c, sizeof(Uint32), 1);
 		fp->puts(book);
 	}
-	for ( int c = 0; c < NUMCLASSES; c++ )
+	// The legacy binary format has exactly 26 flags before usedRace.
+	for ( int c = 0; c <= CLASS_PALADIN; c++ )
 	{
 		fp->write(&usedClass[c], sizeof(bool), 1);
 	}
@@ -1973,7 +1974,8 @@ void loadAllScores(const std::string& scoresfilename)
 		node->size = sizeof(char) * (booknamelen + 1);
 		node->deconstructor = &defaultDeconstructor;
 	}
-	for ( int c = 0; c < NUMCLASSES; c++ )
+	usedClass[CLASS_CAPTAIN] = usedClass[CLASS_COOK] = false;
+	for ( int c = 0; c <= CLASS_PALADIN; c++ )
 	{
 		if ( versionNumber < 300 )
 		{
@@ -7091,7 +7093,7 @@ int SaveGameInfo::Player::isCharacterValidFromDLC()
 	{
 		return VALID_OK_CHARACTER; // aesthetic only option.
 	}
-	if ( this->char_class <= CLASS_MONK )
+	if ( this->char_class <= CLASS_MONK || this->char_class == CLASS_COOK || this->char_class == CLASS_CAPTAIN )
 	{
 		return VALID_OK_CHARACTER;
 	}

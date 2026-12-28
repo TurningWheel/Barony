@@ -1,0 +1,11 @@
+# These upstream sources already store CRLF in Git. Keep the original bytes and
+# treat CR as part of the line ending when reviewing small changes.
+src/buttons.cpp -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/menu.cpp -text whitespace=trailing-space,space-before-tab,cr-at-eol
+*.ps1 text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+.gitignore text eol=lf
+*.code-workspace text eol=lf
+*.yml text eol=lf
+*.sh text eol=lf

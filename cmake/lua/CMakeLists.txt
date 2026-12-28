@@ -1,0 +1,26 @@
+# Lua is linked into both the game and the headless content tests. No system Lua required.
+include(FetchContent)
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+set(lua_archive "lua-5.4.9.tar.gz")
+set(lua_url "${CMAKE_CURRENT_LIST_DIR}/../../../BaronyDev/downloads/${lua_archive}")
+if(NOT EXISTS "${lua_url}")
+  set(lua_url "https://www.lua.org/ftp/${lua_archive}")
+endif()
+FetchContent_Declare(barony_lua_source
+  URL "${lua_url}"
+  URL_HASH SHA256=2335B6C582A52654F94612BF10D2F4672805D05329AA6568B1D8CD9E5C6FB8E6)
+FetchContent_MakeAvailable(barony_lua_source)
+set(lua_src "${barony_lua_source_SOURCE_DIR}/src")
+set(lua_core lapi lauxlib lcode lctype ldebug ldo ldump lfunc lgc llex lmem
+    lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio)
+set(lua_files "")
+foreach(unit IN LISTS lua_core)
+  list(APPEND lua_files "${lua_src}/${unit}.c")
+endforeach()
+add_library(barony_lua STATIC ${lua_files})
+target_include_directories(barony_lua PUBLIC "${lua_src}")
+if(UNIX)
+  target_link_libraries(barony_lua PUBLIC m)
+endif()

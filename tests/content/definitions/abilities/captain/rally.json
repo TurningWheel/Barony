@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "rally",
+  "class": "captain",
+  "captain_rally_cost": 34,
+  "captain_rally_seconds": 34,
+  "captain_rally_ac": 34,
+  "captain_rally_mp_interval": 34
+}

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "id": "commanding_presence",
+  "class": "captain",
+  "captain_presence_divisor": 34
+}

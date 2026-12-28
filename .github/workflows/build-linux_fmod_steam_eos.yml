@@ -2,13 +2,12 @@
 
 name: Linux-CI_fmod_steam_eos
 
-# Controls when the action will run. Triggers the workflow on push or pull request
-# events but only for the master branch
+# The upstream build needs licensed SDKs and repository secrets.
+# Ordinary pull requests use the open-source engine build in team.yml.
 on:
-  push:
-    branches: [ master, develop ]
-  pull_request:
-    branches: [ master, develop ]
+  workflow_dispatch:
+permissions:
+  contents: read
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:

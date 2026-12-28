@@ -1,4 +1,8 @@
-#Contributing
+# Contributing to the team fork
+
+Read [TEAM.md](TEAM.md) and [AGENTS.md](AGENTS.md). Use a topic branch inside your development worktree. Review the public diff for private data and test the paired repositories locally. Follow the Codex review, validation and risk reporting steps in TEAM.md. You may approve and merge your own PR after checks pass where repository rules permit. Independent developer review is optional and encouraged for complex changes. Keep all private content and paired revision details in the private project. Record changes in the affected guides and changelog.
+
+## Original upstream contributor guidance
 
 Basic guidelines for contributing:
  * Fork the repo.
@@ -18,7 +22,7 @@ There is also channel for translations of Barony.
 
 Models can be created and edited with the open-source software [VoxelShop](https://blackflux.com/node/11) (export to VoxLap Format).
 
-###Coding Style Guidelines
+### Coding Style Guidelines
 
 I’ve uploaded the coding style guidelines to Google docs: https://docs.google.com/document/d/1Wx-tkiNORweFd6htDOn88QG5i4ecyulMGVdXQhxhQnw/edit?usp=sharing
 

@@ -35,6 +35,7 @@
 #include "scores.hpp"
 #include "colors.hpp"
 #include "mod_tools.hpp"
+#include "content/LobbyCompatibility.hpp"
 #include "lobbies.hpp"
 #include "ui/MainMenu.hpp"
 #include "ui/LoadingScreen.hpp"
@@ -1527,9 +1528,14 @@ NetworkingLobbyJoinRequestResult lobbyPlayerJoinRequest(int& outResult, bool loc
     printlog("processing lobby join request\n");
 
 	Uint32 result = MAXPLAYERS;
-	if ( strcmp(VERSION, (char*)net_packet->data + 48) ) // TODO this should be safer.
+	if ( !Overhaul::Lobby::matches(net_packet->data, net_packet->len, VERSION, Overhaul::package().digest) )
 	{
-		result = MAXPLAYERS + 1; // wrong version number
+		printlog("[Content] Join rejected: incompatible team build, protocol, or package.");
+		result = MAXPLAYERS + 7;
+	}
+	else if ( SDLNet_Read32(&net_packet->data[36]) >= NUMCLASSES )
+	{
+		result = MAXPLAYERS + 1;
 	}
 	else
 	{
@@ -2641,6 +2647,15 @@ static void changeLevel() {
 }
 
 static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
+	{'RALY', [](){
+		if ( net_packet->len != 16 ) { return; }
+		auto* owner = uidToEntity(SDLNet_Read32(&net_packet->data[4]));
+		if ( owner && owner->behavior == &actPlayer )
+		{
+			owner->plantRally(SDLNet_Read32(&net_packet->data[8]) / 256.0,
+				SDLNet_Read32(&net_packet->data[12]) / 256.0);
+		}
+	}},
 	// keep alive
 	{'KPAL', [](){
 		client_keepalive[0] = ticks;

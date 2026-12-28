@@ -10,6 +10,7 @@ See LICENSE for details.
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Abilities.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "entity.hpp"
@@ -126,7 +127,9 @@ const std::vector<ClassBaseGrowths::ClassHPMPValues> ClassBaseGrowths::classBase
 	{3,		2,		3,		2}, //CLASS_SAPPER,
 	{2,		4,		3,		4}, //CLASS_SCION,
 	{3,		4,		3,		3}, //CLASS_HERMIT,
-	{3,		3,		3,		3}  //CLASS_PALADIN
+	{3,		3,		3,		3}, //CLASS_PALADIN
+	{3, 3, 3, 3}, // CLASS_COOK
+	{4, 2, 1, 1} // CLASS_CAPTAIN
 };
 
 Entity::~Entity()
@@ -8646,11 +8649,11 @@ Sint32 statGetSTR(Stat* entitystats, Entity* my)
 	}
 	if ( entitystats->getEffectActive(EFF_RATION_HEARTY) )
 	{
-		STR += 4;
+		STR += 4 * entitystats->getEffectActive(EFF_RATION_HEARTY);
 	}
 	if ( entitystats->getEffectActive(EFF_RATION_SPICY) )
 	{
-		STR += 4;
+		STR += 4 * entitystats->getEffectActive(EFF_RATION_SPICY);
 	}
 	if ( entitystats->getEffectActive(EFF_COWARDICE) )
 	{
@@ -8976,7 +8979,7 @@ Sint32 statGetDEX(Stat* entitystats, Entity* my)
 	}
 	if ( entitystats->getEffectActive(EFF_RATION_SPICY) )
 	{
-		DEX += 4;
+		DEX += 4 * entitystats->getEffectActive(EFF_RATION_SPICY);
 	}
 
 	if ( entitystats->getEffectActive(EFF_DRUNK) )
@@ -9168,11 +9171,11 @@ Sint32 statGetCON(Stat* entitystats, Entity* my)
 	}
 	if ( entitystats->getEffectActive(EFF_RATION_HEARTY) )
 	{
-		CON += 4;
+		CON += 4 * entitystats->getEffectActive(EFF_RATION_HEARTY);
 	}
 	if ( entitystats->getEffectActive(EFF_RATION_BITTER) )
 	{
-		CON += 4;
+		CON += 4 * entitystats->getEffectActive(EFF_RATION_BITTER);
 	}
 
 	if ( entitystats->getEffectActive(EFF_COWARDICE) )
@@ -9361,7 +9364,7 @@ Sint32 statGetINT(Stat* entitystats, Entity* my)
 	}
 	if ( entitystats->getEffectActive(EFF_RATION_SOUR) )
 	{
-		INT += 4;
+		INT += 4 * entitystats->getEffectActive(EFF_RATION_SOUR);
 	}
 	if ( entitystats->getEffectActive(EFF_DEMESNE_DOOR) )
 	{
@@ -9514,7 +9517,7 @@ Sint32 statGetPER(Stat* entitystats, Entity* my)
 
 	if ( entitystats->getEffectActive(EFF_RATION_BITTER) )
 	{
-		PER += 4;
+		PER += 4 * entitystats->getEffectActive(EFF_RATION_BITTER);
 	}
 
 	PER += (Sint32)entitystats->getEnsembleEffectBonus(Stat::ENSEMBLE_LYRE_EFF_1);
@@ -9638,7 +9641,7 @@ Sint32 statGetCHR(Stat* entitystats, Entity* my)
 
 	if ( entitystats->getEffectActive(EFF_RATION_HERBAL) )
 	{
-		CHR += 4;
+		CHR += 4 * entitystats->getEffectActive(EFF_RATION_HERBAL);
 	}
 
 	if ( entitystats->monsterDemonHasBeenExorcised >= 3 )
@@ -16912,6 +16915,115 @@ Returns armor class value from a Stat instance
 
 -------------------------------------------------------------------------------*/
 
+// Cosmetic entities use the owner's generation so a recast retires the old ring.
+static void actRallyMarker(Entity* marker)
+{
+	auto* owner = uidToEntity(marker->parent);
+	if ( !owner || owner->rallyGeneration != static_cast<Uint32>(marker->skill[0])
+		|| ::ticks - owner->rallyStart > gameplayCustomManager.captain.rally_seconds * TICKS_PER_SECOND )
+	{
+		list_RemoveNode(marker->mynode);
+	}
+}
+
+extern int rallyBannerSprite;
+void Entity::plantRally(real_t px, real_t py)
+{
+	rallyX = px;
+	rallyY = py;
+	rallyStart = ::ticks;
+	++rallyGeneration;
+	if ( multiplayer != CLIENT && !Overhaul::package().abilities.empty() )
+	{
+		if ( auto* caster = getStats() )
+		{
+			Overhaul::Effects bonus;
+			std::string error;
+			if ( Overhaul::runAbilities(Overhaul::package(), "rally_cast", "captain", caster->HP, caster->MP, bonus, error) )
+			{
+				if ( bonus.hp ) { setHP(std::min<int>(caster->MAXHP, caster->HP + bonus.hp)); }
+				if ( bonus.mp ) { setMP(std::min<int>(caster->MAXMP, caster->MP + bonus.mp)); }
+			}
+			else { printlog("[Content] %s", error.c_str()); }
+		}
+	}
+	if ( multiplayer == SERVER )
+	{
+		for ( int i = 1; i < MAXPLAYERS; ++i )
+		{
+			if ( client_disconnected[i] || players[i]->isLocalPlayer() ) { continue; }
+			memcpy(net_packet->data, "RALY", 4);
+			SDLNet_Write32(getUID(), &net_packet->data[4]);
+			SDLNet_Write32(static_cast<Sint32>(px * 256), &net_packet->data[8]);
+			SDLNet_Write32(static_cast<Sint32>(py * 256), &net_packet->data[12]);
+			net_packet->address = net_clients[i - 1];
+			net_packet->len = 16;
+			sendPacketSafe(net_sock, -1, net_packet, i - 1);
+		}
+	}
+	if ( rallyBannerSprite < 0 ) { return; }
+	constexpr int segments = 128;
+	for ( int i = 0; i <= segments; ++i )
+	{
+		const bool banner = i == segments;
+		const real_t angle = i * (2.0 * PI / segments);
+		auto* fx = newEntity(rallyBannerSprite + (banner ? 0 : 1), 1, map.entities, nullptr);
+		fx->behavior = &actRallyMarker;
+		fx->parent = getUID();
+		fx->skill[0] = rallyGeneration;
+		fx->flags[SPRITE] = fx->flags[PASSABLE] = fx->flags[UNCLICKABLE] = true;
+		fx->flags[NOUPDATE] = fx->flags[BRIGHT] = true;
+		fx->x = px + (banner ? 0 : HEAL_RADIUS * cos(angle));
+		fx->y = py + (banner ? 0 : HEAL_RADIUS * sin(angle));
+		fx->z = banner ? 0.0 : 7.25;
+		fx->scalex = fx->scaley = fx->scalez = banner ? 0.25 : 0.5;
+		if ( multiplayer != CLIENT ) { --entity_uids; }
+		fx->setUID(-3);
+	}
+}
+
+void Entity::updateCaptainAuras()
+{
+	if ( intro ) { return; }
+	const bool follower = behavior == &actMonster;
+	auto* target = getStats();
+	if ( !target ) { return; }
+	target->rallyArmor = target->presenceArmor = 0;
+	if ( follower && monsterAllyIndex < 0 && !target->leader_uid ) { return; }
+	const auto& c = gameplayCustomManager.captain;
+	int banners = 0;
+	for ( int i = 0; i < MAXPLAYERS; ++i )
+	{
+		if ( client_classes[i] != CLASS_CAPTAIN || !players[i] || !stats[i] || stats[i]->HP <= 0 ) { continue; }
+		auto* captain = players[i]->entity;
+		if ( !captain || (captain != this && !captain->checkFriend(this)) ) { continue; }
+		if ( captain != this && entityDist(this, captain) <= HEAL_RADIUS )
+		{
+			// Never feed another Captain's passive back into the calculation.
+			const int armor = AC(stats[i]) - stats[i]->presenceArmor;
+			target->presenceArmor += std::max(0, armor) / c.presence_divisor;
+		}
+		const real_t dx = x - captain->rallyX, dy = y - captain->rallyY;
+		const Uint32 age = ::ticks - captain->rallyStart;
+		if ( captain->rallyGeneration && age > 0 && age <= c.rally_seconds * TICKS_PER_SECOND
+			&& dx * dx + dy * dy <= HEAL_RADIUS * HEAL_RADIUS )
+		{
+			++banners;
+		}
+	}
+	target->rallyArmor = banners * c.rally_ac;
+	if ( multiplayer != CLIENT && banners && target->HP > 0 )
+	{
+		rallyManaTicks += banners;
+		const int interval = c.rally_mp_interval * TICKS_PER_SECOND;
+		if ( rallyManaTicks >= interval )
+		{
+			rallyManaTicks -= interval;
+			if ( target->MP < target->MAXMP ) { setMP(target->MP + 1); }
+		}
+	}
+}
+
 int AC(Stat* stat)
 {
 	if ( !stat )
@@ -16934,6 +17046,7 @@ int AC(Stat* stat)
 		}
 	}
 	int armor = statGetCON(stat, playerEntity);
+	const int auraArmor = stat->rallyArmor + stat->presenceArmor;
 	if ( stat->getEffectActive(EFF_FOCI_LIGHT_SANCTUARY) )
 	{
 		armor += getSpellDamageFromID(SPELL_FOCI_LIGHT_SANCTUARY, nullptr, nullptr, nullptr);
@@ -16995,7 +17108,7 @@ int AC(Stat* stat)
 		{
 			if ( stat == stats[i] ) // is a player stat pointer.
 			{
-				return armor; // shapeshifted players do not benefit from shield defense/proficiency.
+				return armor + auraArmor; // shapeshifted players do not benefit from shield defense/proficiency.
 			}
 		}
 	}
@@ -17040,7 +17153,7 @@ int AC(Stat* stat)
 		armor *= 2;
 	}
 
-	return armor;
+	return armor + auraArmor;
 }
 
 /*-------------------------------------------------------------------------------
@@ -17913,7 +18026,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 		int effectStrength = srcStats->getEffectActive(EFF_MAXIMISE) & 0xF;
 		xpGain = std::max(1, std::min((int)(xpGain * (1.0 + 0.1 * effectStrength)), xpGain + 2 * effectStrength));
 	}
-	if ( gameplayCustomManager.inUse() )
+	if ( gameplayCustomManager.useNativeXPScaling )
 	{
 		xpGain = (gameplayCustomManager.globalXPPercent / 100.f) * xpGain;
 	}
@@ -27762,6 +27875,8 @@ get text string for the different player chosen classes.
 
 char const * playerClassLangEntry(int classnum, int playernum)
 {
+	if ( classnum == CLASS_CAPTAIN ) { return "captain"; }
+	if ( classnum == CLASS_COOK ) { return "cook"; }
 	if ( classnum >= CLASS_BARBARIAN && classnum <= CLASS_JOKER )
 	{
 		return Language::get(1900 + classnum);

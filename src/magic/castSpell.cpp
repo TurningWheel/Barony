@@ -658,7 +658,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 	if ( !using_magicstaff && !trap && !usingFoci && stat && player >= 0 )
 	{
-		newbie = isSpellcasterBeginner(player, caster, spell->skillID);
+		newbie = spell->ID != SPELL_RALLY && isSpellcasterBeginner(player, caster, spell->skillID);
 
 		if ( usingSpellbook && stat->shield && itemCategory(stat->shield) == SPELLBOOK )
 		{
@@ -982,7 +982,11 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 	//spellElement_t *element = (spellElement_t *)spell->elements->first->element;
 	spellElement_t* const element = (spellElement_t*)node->element;
 	spellElement_t* const innerElement = element->elements.first ? (spellElement_t*)(element->elements.first->element) : nullptr;
-	if (element)
+	if ( spell->ID == SPELL_RALLY && player >= 0 && client_classes[player] == CLASS_CAPTAIN )
+	{
+		caster->plantRally(caster->x, caster->y);
+	}
+	if (element && spell->ID != SPELL_RALLY)
 	{
 		if (!strcmp(element->element_internal_name, spellElement_missile.element_internal_name))
 		{
@@ -9479,6 +9483,7 @@ bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellI
 	// class specific:
 	int playernum = caster ? caster->skill[2] : player;
 	if ( playernum < 0 ) { return false; }
+	if ( spellID == SPELL_RALLY ) { return client_classes[playernum] == CLASS_CAPTAIN; }
 	if ( client_classes[playernum] == CLASS_PUNISHER && (spellID == SPELL_TELEPULL || spellID == SPELL_DEMON_ILLUSION) )
 	{
 		return true;

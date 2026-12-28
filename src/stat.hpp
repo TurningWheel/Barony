@@ -315,6 +315,8 @@ class Stat
 	Sint32 PROFICIENCIES[NUMPROFICIENCIES];
 	Uint8 EFFECTS[NUMEFFECTS];
 public:
+	int rallyArmor = 0;
+	int presenceArmor = 0;
 	Monster type;
 	sex_t sex;
 	Uint32 stat_appearance = 0;

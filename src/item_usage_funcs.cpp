@@ -11,6 +11,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Abilities.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "items.hpp"
@@ -5487,7 +5488,22 @@ void item_Food(Item*& item, int player)
 			{
 				if ( item->beatitude >= 0 || (item->beatitude < 0 && stats[player]->type == MYCONID) )
 				{
-					players[player]->entity->setEffect(effectID, true, stats[player]->EFFECTS_TIMERS[effectID] + TICKS_PER_SECOND * 60, false);
+					const bool cook = client_classes[player] == CLASS_COOK;
+					const auto& settings = gameplayCustomManager.cook;
+					Overhaul::Effects buff{ 0, 0, cook ? settings.duration : 1 };
+					std::string error;
+					const auto classId = client_classes[player];
+					if ( classId >= 0 && classId < playerClassInternalNames.size()
+						&& !Overhaul::runAbilities(Overhaul::package(), "ration_buff", playerClassInternalNames[classId].substr(6),
+							stats[player]->HP, stats[player]->MP, buff, error) )
+					{
+						printlog("[Content] %s", error.c_str());
+					}
+					const int seconds = 60 * buff.minutes;
+					const Uint8 strength = cook && effectID != EFF_RATION_SWEET
+						&& local_rng.rand() % 100 < settings.double_percent ? 2 : 1;
+					players[player]->entity->setEffect(effectID, strength,
+						stats[player]->EFFECTS_TIMERS[effectID] + TICKS_PER_SECOND * seconds, false);
 				}
 			}
 		}

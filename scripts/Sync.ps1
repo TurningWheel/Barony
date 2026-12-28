@@ -1,11 +1,16 @@
 [CmdletBinding()]
-param([string]$SteamPath, [switch]$Fallback, [switch]$MissingOnly, [switch]$Steamworks)
+param([string]$SteamPath, [switch]$Fallback, [switch]$MissingOnly, [switch]$Steamworks, [switch]$VoxelStudio)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\windows\Common.ps1"
 $steam = Find-BaronyGame $SteamPath
 if ($Steamworks -and $Fallback) { throw 'Choose one runtime profile.' }
 $runtime = if ($Steamworks) { "$BaronyDev\runtime-steam" } elseif ($Fallback) { "$BaronyDev\runtime" } else { "$BaronyDev\runtime-fmod" }
 if ($Steamworks) { Assert-BaronyDirectory $runtime }
+if ($VoxelStudio) {
+    if ($Steamworks -or $Fallback) { throw 'Choose one runtime profile.' }
+    $runtime = "$BaronyDev\runtime-voxel"
+    $MissingOnly = $true
+}
 Assert-BaronyStopped $runtime
 $folders = 'books','data','fonts','images','items','lang','maps','models','music','sound','themes'
 $files = @('gamecontrollerdb.txt','npcnames-female.txt','npcnames-male.txt','playernames-female.txt','playernames-male.txt',
@@ -41,6 +46,7 @@ foreach ($dir in $folders) {
     }
 }
 $options = @('/E','/XJ','/R:1','/W:1','/NFL','/NDL','/NJH','/NJS','/XF','gameplaymodifiers.json')
+if ($VoxelStudio) { $options += 'models.cache' }
 if ($MissingOnly) { $options += '/XC','/XN','/XO' }
 Write-Host "Copying selected assets from $steam into $runtime"
 foreach ($dir in $folders) {

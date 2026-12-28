@@ -14,6 +14,9 @@
 #include "entity.hpp"
 #include "files.hpp"
 #include "items.hpp"
+#include "monster.hpp"
+#include "game.hpp"
+#include "content/MonsterSkins.hpp"
 #include "ui/Text.hpp"
 #include "ui/GameUI.hpp"
 #include "interface/interface.hpp"
@@ -1302,6 +1305,61 @@ void glEndCamera(view_t* camera, bool useHDR, map_t& map)
     ++camera->drawnFrames;
 }
 
+#ifndef EDITOR
+static int monsterSkinSlot(Entity* entity)
+{
+	namespace skins = Overhaul::MonsterSkins;
+	if ( entity->behavior == &actMonster ) { return skins::frame(entity->sprite); }
+	if ( entity->behavior == &actGib )
+	{
+		switch ( entity->sprite )
+		{
+			case 230: case 1106: return skins::skeleton + 1;
+			case 236: case 1105: return skins::skeleton + 2;
+			case 235: case 1104: return skins::skeleton + 3;
+			case 233: case 1101: return skins::skeleton + 4;
+			case 231: case 1099: return skins::skeleton + 6;
+			default: return skins::frame(entity->sprite);
+		}
+	}
+	if ( entity->behavior != &actSkeletonLimb && entity->behavior != &actShadowLimb ) { return -1; }
+
+	auto* owner = uidToEntity(entity->parent);
+	if ( !owner || owner->behavior != &actMonster || owner->bodyparts.size() < 7 ) { return -1; }
+	const int base = skins::frame(owner->sprite);
+	if ( base != skins::skeleton && base != skins::shadow ) { return -1; }
+
+	// bodyparts omits the two non-limb entries in children.
+	const auto& parts = owner->bodyparts;
+	if ( entity == parts[0] ) { return base + 1; }
+	if ( entity == parts[1] ) { return base + 2; }
+	if ( entity == parts[2] ) { return base + 3; }
+	if ( entity == parts[3] )
+	{
+		const bool bare = parts[5]->flags[INVISIBLE];
+		const bool relaxed = owner->monsterArmbended || (bare && (base == skins::shadow
+			? owner->monsterState == MONSTER_STATE_WAIT : owner->monsterAttack == 0));
+		return base + (bare ? 10 : 4) + (relaxed ? 0 : 1);
+	}
+	if ( entity == parts[4] )
+	{
+		const bool relaxed = parts[6]->flags[INVISIBLE]
+			&& (base == skins::skeleton || owner->monsterState == MONSTER_STATE_WAIT);
+		return base + (relaxed ? 6 : 7);
+	}
+	if ( entity == parts[5] )
+	{
+		// Keep ranged, magic and utility items on their actual models.
+		switch ( entity->sprite )
+		{
+			case 9: case 15: case 21: case 555: case 2263: case 2273: case 2281: return base + 8;
+			case 14: case 20: case 557: case 2271: return base + 9;
+		}
+	}
+	return -1;
+}
+#endif
+
 void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
 	if (!camera || !entity) {
 		return;
@@ -1313,6 +1371,11 @@ void glDrawVoxel(view_t* camera, Entity* entity, int mode) {
 #ifndef EDITOR
 	static ConsoleVariable<int> cvar_forceModel("/forcemodel", -1, "force all voxel models to use a specific index");
 	modelindex = *cvar_forceModel;
+	if ( modelindex < 0 && Overhaul::MonsterSkins::firstModel() >= 0 )
+	{
+		const int slot = monsterSkinSlot(entity);
+		if ( slot >= 0 ) { modelindex = Overhaul::MonsterSkins::firstModel() + slot; }
+	}
 #endif
 	if (modelindex < 0) {
 		modelindex = entity->sprite;

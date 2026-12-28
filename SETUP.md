@@ -1,9 +1,10 @@
 # Set up Barony on Windows
 
-Use this guide for the Windows x64 development game and its sibling content checkout. The tested baseline is Barony v5.0.2 (engine base `962a5ce3`, Steam app 371970, build 22630456). Get both repositories from the project owner at matching revisions. The steps below run from their **parent directory** in 64-bit Windows PowerShell 5.1.
+Use this guide for the Windows x64 development game and its sibling content checkout. Use Barony v5.0.2 (Steam app 371970, reference build 22630456). Get both repositories from the project owner at matching revisions. Begin in their **parent directory** in 64-bit Windows PowerShell 5.1.
 
 ## 1. Prepare your machine
 
+- Install VS Code with its `code` command on PATH for automatic workspace opening. Install the workspace recommendations when prompted.
 - Use Windows 10 or 11 x64 with Git for Windows, `curl.exe`, `tar.exe` and `robocopy.exe`. If Git is missing, run `winget.exe install --id Git.Git --exact --source winget` and reopen PowerShell. Confirm access to both project repositories through your own Git account.
 - Install [Barony from Steam](https://store.steampowered.com/app/371970/Barony/) using your own purchase. Let Steam finish downloading. Check game version 5.0.2 for the verified setup. A different build needs a compatibility check. Close the game before setup. The scripts only read the purchased installation.
 - For audio, sign in to [FMOD downloads](https://www.fmod.com/download) and install **FMOD Studio API for Windows 2.02.14**. Select the programmer API package. The Studio authoring application alone lacks the required Core SDK. Keep the SDK outside both clones. If unavailable, see the silent profile below.
@@ -19,99 +20,148 @@ $workspace = Join-Path $HOME 'Dev'
 New-Item -ItemType Directory -Force -Path $workspace | Out-Null
 Set-Location -LiteralPath $workspace
 git clone https://github.com/izimar/Barony.git Barony
-git clone https://github.com/izimar/Barony-Content.git Barony-Content
+$contentUrl = Read-Host 'Paste the private HTTPS clone URL supplied by the project owner'
+git clone -- $contentUrl Barony-Content
 ```
 
 ```text
 <workspace>\
   Barony\           Engine, setup, build, launch and content tools
-  Barony-Content\   Authored JSON and project documentation
+  Barony-Content\   Authored JSON, Lua and project documentation
   BaronyDev\        Created locally by setup. Keep this outside Git.
 ```
 
-## 3. Build and start
+## 3. Create the worktrees and build
 
-With the prerequisites installed, run this once. Append `-InstallTools` to request the optional VS installation. Omit `-Launch` to prepare the runtime without opening a window.
+Use this procedure once both stable branches include the paired tooling. Before rollout, reviewers with access to the matching infrastructure tips can use the extra-worktree procedure in TEAM.md with those verified bases. Open the resulting workspace directly and use **Barony Setup**. Wait for both stable branches to include the tools before using **Barony New feature** from stable.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Setup.ps1 -Launch
-```
+After both repositories contain the paired changes, run from the parent folder of the stable clones. First-time setup downloads pinned dependencies, builds the FMOD profile and prepares a private runtime using your Steam assets.
 
-These commands use a process-only execution policy. Review the scripts before running them. Setup checks the content package, toolchain, game and SDK, downloads and verifies dependencies, configures and builds x64 Release, fills missing runtime files, installs launch shortcuts and prepares the selected profile. Existing differing shortcuts are preserved with a warning. Compare those files against `Barony\scripts\windows\entrypoints` before using them. Keep your own work separate from generated folders.
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Start-Team.ps1 -Setup -Open
+Set-Location .\BaronyDev\source
+~~~
 
-**If paths differ**, setup searches the registry, Steam's `libraryfolders.vdf` and `appmanifest_371970.acf`. FMOD discovery checks Program Files (x86) and Program Files. To override either, pass just that parameter or use both as below. Replace the sample paths with your own.
+Setup checks the paired guides and content, verifies the prepared runtime and opens **Barony/Barony.code-workspace**. If VS Code is unavailable, open that file manually. Confirm Explorer shows **Engine** and **Content**. Use **Terminal > Run Task > Barony Check updates** before starting work. Reopen this workspace each day or rerun Start-Team from the stable parent with just `-Open`. Running Start-Team again reuses linked worktrees without switching branches. For a custom Steam or FMOD path, offline setup, silent fallback or tool installation, omit `-Setup` first, enter `BaronyDev\source` and run the appropriate command below.
 
-```powershell
+**All remaining paths in this guide are relative to BaronyDev\source**, except commands explicitly run from the engine folder. The generated `BaronyDev` directory inside it is separate from older installations. Close the game before any build or runtime update.
+
+~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Setup.ps1 -SteamPath 'D:\My Games\steamapps\common\Barony' -FmodRoot 'E:\Tools\FMOD Studio API Windows'
-```
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Setup.ps1 -Fallback
+~~~
 
-`-SteamPath` is the directory containing `barony.exe`. `-FmodRoot` contains `api\core\inc\fmod.hpp`, `api\core\lib\x64\fmod_vc.lib` and `api\core\lib\x64\fmod.dll`. Setup verifies the headers, SDK version and x64 binaries. Successful explicit overrides are saved in `BaronyDev\setup.local.json`. Precedence is command argument, environment variable (`BARONY_STEAM_PATH` or `FMOD_DIR`), local settings, then discovery. Update stale overrides after moving installations. A direct Build or Sync override is temporary.
+Supply only the overrides you need. Paths resolve in command-line, environment (`BARONY_STEAM_PATH` or `FMOD_DIR`), `BaronyDev\setup.local.json` and discovery order. Use the game folder containing `barony.exe` and the FMOD folder containing `api\core`. Explicit setup overrides persist locally. Use `-InstallTools` if needed. Avoid parallel profile builds because CMake generates `Barony\src\Config.hpp`.
 
-**If FMOD is unavailable**, run the following instead. This builds `BaronyDev\build` and prepares the separate `BaronyDev\runtime` without FMOD or the XP deployment. To add the audio profile later, install the SDK and rerun normal setup. Avoid rebuilding an existing fallback you want to preserve. Never build both profiles simultaneously because CMake regenerates `Barony\src\Config.hpp`.
+## 4. Verify the installation
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Setup.ps1 -Fallback -Launch
-```
-
-## 4. Check the installation
-
-```powershell
+~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Test-Setup.ps1 -Prepared
-```
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Team.ps1 Native
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Team.ps1 Smoke
+~~~
 
-Add `-Fallback` for the silent profile. Without `-Prepared` this is a prerequisite check plus a disposable deployment test, useful before setup. With it, the test also checks shortcuts, the executable, DLLs, sample assets and the active FMOD content file against its source. Run it after a normal setup or normal launch. A `-Vanilla` run deliberately removes that file.
-
-Wait for the menu. The launcher checks for `running main loop.` and, for audio, FMOD output devices and a selected device in `BaronyDev\runtime-fmod\log.txt`. Listen for music and sound effects. Choose **Play Game**, create a disposable character and start a new solo run. With the manifest enabled, verify the actual data read from the parent directory.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Test-Content.ps1 -Log .\BaronyDev\runtime-fmod\log.txt
-```
-
-Look for a successful read of `.//data/gameplaymodifiers.json` and a matching source hash. Reaching the menu alone does not verify content. Review [project status](PROJECT_STATUS.md) for tested behavior and remaining manual checks.
+For the silent build use only the first command with `-Fallback`. For FMOD, run **Barony Launch** from VS Code, listen for sound and try **Play Game** with a fresh character. Use [TEAM.md](TEAM.md) for editing, branching, testing and packaging.
 
 ## Everyday workflow
 
-Close the development game before rebuilding, deploying or syncing. Run one command at a time from the parent directory.
-
-```powershell
-# Launch with current content, using the most recent FMOD build
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Launch.ps1
-# Rebuild the engine, deploy and launch
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Launch.ps1 -Build
-# Compile only
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Build.ps1
-# Check authored data and exercise reversible deployment in a temporary folder
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Validate-Content.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Test-Content.ps1
-# Deploy without starting the game
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Deploy-Content.ps1
-# Compare base XP in the same FMOD runtime
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Launch.ps1 -Vanilla
-# Launch an already prepared silent fallback
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Launch.ps1 -Fallback
-```
-
-### Magic Mapping scrolls
-
-The rebuilt engine reads optional `scroll_magic_mapping_base_radius` and `scroll_magic_mapping_radius_per_beatitude` integers (0 through 46340). Defaults are 16 and 8 tiles. A zero base reveals the entire floor for uncursed and blessed scrolls. Curses and the spell are unchanged.
-
-Build the FMOD engine once with `Launch-Content.ps1 -Build` from the engine scripts directory. Later JSON edits need only a relaunch. Remove both optional keys to restore the vanilla scroll radius while retaining XP settings. Use a fresh character to compare with `-Vanilla`.
-
-### Edit and undo XP changes
-
-1. Edit the integer `global_xp_award_percent` in `Barony-Content\game\data\gameplaymodifiers.json`. Preserve `"version": 1` and use UTF-8 without BOM. The development baseline uses **100** for normal XP (1×). For a temporary double-XP test, use `200`, then restore `100` and relaunch. Check the file or validator output for the active percentage.
-2. Run the validator, then launch normally. The launcher reads `Barony-Content\content.json` and deploys only the approved file into `BaronyDev\runtime-fmod\data`. Choose **Play Game**. No Mods menu, C++ compilation or live reload is involved. A direct executable launch uses the last deployment.
-3. For one comparison use `-Vanilla`. To disable across launches set `"enabled": false` in the manifest. To remove now, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\Deploy-Content.ps1 -Remove`. The next normal launch follows the manifest.
-4. The file marks runs customized and disables achievements even at 100. Both FMOD modes share saves. Removing it cannot reverse awarded XP. For gameplay verification compare equivalent encounters on fresh characters and account for level-ups, rounding and XP sharing.
+- Run `.\BaronyDev\Launch.ps1` to play. Add `-Build` after C++ changes. Use `-Vanilla` to omit the package for one run or `-Fallback` for a prepared silent profile.
+- Edit the matching file in `Barony-Content\definitions\classes` for class settings. Adjust optional Magic Mapping radii in `Barony-Content\definitions\items\scrolls\scroll_magicmapping.json`. A zero base radius reveals the whole floor for uncursed and blessed scrolls. Omit both radii for the 16 and 8 tile defaults.
+- Check `.\Barony\scripts\Team.ps1 Test` and relaunch after edits. The launcher mounts the validated package directly. To opt out persistently set `enabled` to false. The manifest and inputs still have to validate. A direct executable launch lacks the launcher's environment.
+- Use `.\Barony\scripts\Test-Content.ps1 -Log .\BaronyDev\runtime-fmod\log.txt` to verify package selection. Both FMOD modes share development saves. Loading the package affects custom conduct and achievements. The package leaves XP rules unchanged.
+- To add an ability, use **Barony New ability** and review the generated JSON and Lua together. Run **Barony Test** and **Barony Test native loader**, then relaunch. See the private Content folder’s `docs/ABILITIES.md`.
 
 ## What setup downloads and generates
 
-[dependencies.json](scripts/windows/dependencies.json) pins six archives and nine individual headers with SHA-256 hashes. Setup downloads SDL2 2.32.10, SDL2_image 2.8.8, SDL2_net 2.2.0, SDL2_ttf 2.24.0, GLEW 2.2.0, RapidJSON, dirent, Khronos headers, PhysFS 3.0.2, libpng 1.6.44 and zlib 1.3.1 headers. MSVC `dumpbin` and `lib` generate x64 import libraries from your own PhysFS, libpng and zlib DLL exports. The Steam executable is never copied into the development game.
+[dependencies.json](scripts/windows/dependencies.json) pins six dependency archives, the [Lua 5.4.9 source archive](https://www.lua.org/ftp/) and nine individual headers with SHA-256 hashes. CMake builds the pinned Lua core into the game and test program. A separate Lua installation is unnecessary. Include [the Lua license](LUA-LICENSE.md) with redistributed engine builds. Setup downloads SDL2 2.32.10, SDL2_image 2.8.8, SDL2_net 2.2.0, SDL2_ttf 2.24.0, GLEW 2.2.0, RapidJSON, dirent, Khronos headers, PhysFS 3.0.2, libpng 1.6.44 and zlib 1.3.1 headers. MSVC `dumpbin` and `lib` generate x64 import libraries from your own PhysFS, libpng and zlib DLL exports. The Steam executable is never copied into the development game.
 
 - `BaronyDev\downloads` holds the verified cache. Preload it with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Barony\scripts\windows\Install-Dependencies.ps1 -DownloadOnly`. Then `Setup.ps1 -Offline` uses local packages. Offline mode still requires installed tools, game data and the selected SDK. A cache mismatch stops installation. Move the reported file aside and retry online after checking the source.
 - `BaronyDev\deps` holds assembled headers, libraries and SDL binaries. `build-fmod\Release` receives the executable and matching FMOD DLL. `build-fmod.log` records compilation output. `runtime-fmod` contains selected purchased assets, DLLs and separate development saves, settings and logs. `content-staging` holds receipts and rollback copies.
-- Setup syncs missing assets. After a compatible Steam update, back up any local asset edits, then use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Sync.ps1` to refresh selected files. This can replace local asset edits and leaves stale files in place. It excludes saves, mods and the managed XP file. Rerun setup if DLL exports changed. Check compatibility first if Steam updated to another game version.
+- Setup syncs missing assets. After a compatible Steam update, back up any local asset edits, then use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\BaronyDev\Sync.ps1` to refresh selected files. This can replace local asset edits and leaves stale files in place. It excludes saves, mods and the legacy gameplay override. Rerun setup if DLL exports changed. Check compatibility first if Steam updated to another game version.
 - The profile disables Steamworks, Epic Online Services, PlayFab, Opus, Theora, CURL, OpenAL and the editor. See [known issues](KNOWN_ISSUES.md) for remaining differences.
+
+### Voxel Studio and the Uruk-hai test room
+
+After preparing the normal Windows FMOD profile, run these commands from the engine checkout.
+The script compiles the local editor with the Windows .NET Framework 4.x C# compiler.
+
+```powershell
+.\scripts\VoxelStudio.ps1 -Test
+.\scripts\VoxelStudio.ps1
+```
+
+Drag either view to rotate both models. Use the wheel to zoom. The left goblin comes
+from `BaronyDev/runtime-fmod` and is read-only. Choose a part and isolate it, or
+click a visible face on the right. Add places a cell against that face within the
+original grid. Right-click samples color. Editing a swatch recolors all cells using
+it on the selected part. Each part has 16 editable colors. Ctrl+Z undoes an edit
+and Ctrl+S saves. Alternate heads, torsos, legs and bent arms have separate files.
+
+Save writes 12 native slab files to `BaronyDev/VoxelStudio/UrukHai`. Copy this
+folder to keep a version. Missing files are generated from `scripts/voxel/Slab.cs`.
+The fixed project uses goblin dimensions. The comparison view approximates the
+standing pose and lighting. Keep its local comparison image private as it shows
+the purchased reference model.
+
+Close the previous test game and click **Save + play test**. The first run copies
+selected assets from the Steam installation and subsequent runs replace the 12
+goblin parts, game executable, FMOD DLL and test map in `BaronyDev/runtime-voxel`.
+Keep edits in the project folder. The test uses a separate FMOD quick-start game
+and a custom map with an unequipped goblin on a small platform. Barony flags
+the room as modded. The creature can occasionally spawn asleep. Stock equipment
+in normal dungeons may cover the helmet or replace the torso.
+
+Use `-Play` to launch the room, `-Deploy` to stage without launching, or
+`-Restore` to copy the reference goblin back into the test runtime. Use
+`-SteamPath` with the purchased game directory if discovery fails on first use.
+These commands leave Steam, existing development runtimes and the content manifest
+untouched. Close the editor before rebuilding it after a source change.
+
+### Fell Beast and cockatrice test room
+
+Use the Voxel Studio prerequisites above. Add `-FellBeast` to select the
+cockatrice project. Omitting it selects the goblin project.
+
+```powershell
+.\scripts\VoxelStudio.ps1 -FellBeast -Test
+.\scripts\VoxelStudio.ps1 -FellBeast
+.\scripts\VoxelStudio.ps1 -FellBeast -Play
+```
+
+The editor is `BaronyDev/VoxelStudio/FellBeastStudio.exe`. Keep its filename
+because it selects the project. Back up `BaronyDev/VoxelStudio/FellBeast`
+to preserve custom edits to all eight parts. Isolate individual parts or use
+**Sweep wings back** and **Hide wings** to inspect the body. Saves update
+`FellBeastViews.png` and `FellBeastComparison.png` in the editor directory.
+
+**Save + play test** launches a friendly cockatrice in `fellbeast.lmp`.
+The two rooms share `runtime-voxel`. Close the test game before switching
+rooms. The normal cockatrice still uses its original AI, sounds, attacks
+and collision bounds. The mesh extends beyond those bounds. Use
+`-FellBeast -Restore` to restore only the cockatrice model files from the
+reference runtime. This does not change saved work in the editor.
+
+### Dwarf merchant and guard
+
+Run `.\scripts\VoxelStudio.ps1 -Dwarves` to open the merchant editor. **Open guard**
+opens a second window for the armored automaton. Keep the executable name
+`DwarfStudio.exe`. Save edits in both windows before testing. The two independent
+projects live in `BaronyDev/VoxelStudio/DwarfMerchant` and `DwarfGuard`.
+
+The base dwarves wear plain cloth. Their swept hair and beard are part of the
+head mesh. The editor saves `DwarfHeights.png` beside its executable when both
+sets are available. This front view compares the standing meshes to the
+standard gnome on a common ground line using the game's two-to-one conversion
+for positions and focal offsets. It measures visible geometry, not collision.
+
+Close the previous test game and click **Save + play test** or run
+`.\scripts\VoxelStudio.ps1 -Dwarves -Play`. The shared room `dwarves.lmp` starts
+both creatures friendly. The launcher stages six merchant and nine guard parts,
+including the alternate automaton head and both bent arms. It also handles
+existing shopkeeper overrides in the merry and scarony themes. Shared human arms,
+player skins and equipment models stay unchanged. Equipped gear can obscure
+the reskin. Use `-Dwarves -Test` for both editor checks and `-Dwarves -Restore`
+to restore the normal and seasonal models from the FMOD reference runtime.
 
 ### Optional Steamworks multiplayer build
 

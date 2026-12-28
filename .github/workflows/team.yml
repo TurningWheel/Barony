@@ -1,0 +1,54 @@
+name: Team checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  scripts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify assistant instructions
+        shell: powershell
+        run: .\scripts\Test-AgentGuidance.ps1 -EngineOnly
+      - name: Parse Windows scripts and workspace
+        shell: powershell
+        run: |
+          Get-Content Barony.code-workspace -Raw | ConvertFrom-Json | Out-Null
+          foreach ($file in Get-ChildItem scripts -Recurse -Filter '*.ps1') {
+            $errors = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errors)
+            if ($errors) { throw "$file $errors" }
+          }
+  engine:
+    runs-on: ubuntu-22.04
+    env:
+      EDITOR_ENABLED: '0'
+      GAME_ENABLED: '1'
+      OPTIMIZATION_LEVEL: -O1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libsdl2-image-dev libsdl2-net-dev libsdl2-ttf-dev libpng-dev zlib1g-dev libphysfs-dev rapidjson-dev libgl-dev libglew-dev
+      - name: Build the game without private SDKs
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFMOD_ENABLED=OFF -DOPENAL_ENABLED=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build --target barony --parallel 2
+  native-reader:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install open-source dependencies
+        run: sudo apt-get update && sudo apt-get install -y libphysfs-dev rapidjson-dev
+      - name: Compile the production package reader
+        run: cmake -S tests/content -B build-probe && cmake --build build-probe
+      - name: Exercise the reader without purchased game files
+        shell: pwsh
+        run: ./scripts/Test-NativeContent.ps1 -Probe ./build-probe/content-probe -FixturesOnly

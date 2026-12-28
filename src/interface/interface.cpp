@@ -8540,7 +8540,7 @@ bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 		{
 			if ( !item )
 			{
-				if ( torchCount.count >= 0 && torchCount.count < 4 )
+				if ( torchCount.count >= 0 && torchCount.count < (client_classes[parentGUI.getPlayer()] == CLASS_COOK ? gameplayCustomManager.cook.torches : 4) )
 				{
 					return true;
 				}
@@ -8572,6 +8572,7 @@ bool GenericGUIMenu::AlchemyGUI_t::alchemyMissingIngredientQty(Item* item)
 ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int& outCreateCount, Status& statusOut, 
 	int& outMissingPotion1Count, int& outMissingPotion2Count)
 {
+	const int rationCost = client_classes[player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
 	ItemType result = POTION_EMPTY;
 	outCreateCount = 1;
 	outMissingPotion1Count = 0;
@@ -8600,16 +8601,16 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		}
 		if ( potion1 == FOOD_RATION )
 		{
-			if ( potion1Item->count < 4 )
+			if ( potion1Item->count < rationCost )
 			{
-				outMissingPotion1Count = 4 - potion1Item->count;
+				outMissingPotion1Count = rationCost - potion1Item->count;
 			}
 		}
 		else if ( potion2 == FOOD_RATION )
 		{
-			if ( potion2Item->count < 4 )
+			if ( potion2Item->count < rationCost )
 			{
-				outMissingPotion2Count = 4 - potion2Item->count;
+				outMissingPotion2Count = rationCost - potion2Item->count;
 			}
 		}
 		statusOut = WORN;
@@ -8620,16 +8621,16 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		result = SLOP_BALL;
 		if ( potion1 == FOOD_RATION )
 		{
-			if ( potion1Item->count < 4 )
+			if ( potion1Item->count < rationCost )
 			{
-				outMissingPotion1Count = 4 - potion1Item->count;
+				outMissingPotion1Count = rationCost - potion1Item->count;
 			}
 		}
 		else if ( potion2 == FOOD_RATION )
 		{
-			if ( potion2Item->count < 4 )
+			if ( potion2Item->count < rationCost )
 			{
-				outMissingPotion2Count = 4 - potion2Item->count;
+				outMissingPotion2Count = rationCost - potion2Item->count;
 			}
 		}
 		outCreateCount = 4;
@@ -8651,17 +8652,17 @@ ItemType alchemyCookResult(int player, Item* potion1Item, Item* potion2Item, int
 		{
 			if ( potion1 == FOOD_RATION )
 			{
-				if ( potion1Item->count < 4 )
+				if ( potion1Item->count < rationCost )
 				{
-					outMissingPotion1Count = 4 - potion1Item->count;
+					outMissingPotion1Count = rationCost - potion1Item->count;
 				}
 				statusOut = potion1Item->status;
 			}
 			else if ( potion2 == FOOD_RATION )
 			{
-				if ( potion2Item->count < 4 )
+				if ( potion2Item->count < rationCost )
 				{
-					outMissingPotion2Count = 4 - potion2Item->count;
+					outMissingPotion2Count = rationCost - potion2Item->count;
 				}
 				statusOut = potion2Item->status;
 			}
@@ -9200,11 +9201,11 @@ void GenericGUIMenu::alchemyCookCombination()
 		int consume2 = 1;
 		if ( basePotionType == FOOD_RATION )
 		{
-			consume1 = 4;
+			consume1 = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
 		}
 		if ( secondaryPotionType == FOOD_RATION )
 		{
-			consume2 = 4;
+			consume2 = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.rations : 4;
 		}
 		while ( consume1 > 0 )
 		{
@@ -9246,7 +9247,7 @@ void GenericGUIMenu::alchemyCookCombination()
 					}
 				}
 			}
-			int consumeTorch = 4;
+			int consumeTorch = client_classes[gui_player] == CLASS_COOK ? gameplayCustomManager.cook.torches : 4;
 			bool updateEquipSlot = false;
 			while ( consumeTorch > 0 )
 			{
@@ -32316,7 +32317,7 @@ void GenericGUIMenu::AssistShrineGUI_t::updateClassSlots()
 					}
 					if ( selected || highlighted )
 					{
-						slotFg->path = (prefix + full_class.image_highlighted).c_str();
+						slotFg->path = full_class.icon(prefix, full_class.image_highlighted).c_str();
 						if ( highlighted && usingGamepad )
 						{
 							/*slotGlyph->path = Input::inputs[parentGUI.gui_player].getGlyphPathForBinding("MenuConfirm");
@@ -32355,7 +32356,7 @@ void GenericGUIMenu::AssistShrineGUI_t::updateClassSlots()
 					}
 					else
 					{
-						slotFg->path = (prefix + full_class.image).c_str();
+						slotFg->path = full_class.icon(prefix, full_class.image).c_str();
 					}
 					switch ( full_class.dlc ) {
 					case MainMenu::DLC::Base:

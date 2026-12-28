@@ -17,6 +17,7 @@ See LICENSE for details.
 #include "prng.hpp"
 #include "items.hpp"
 #include "rapidjson/document.h"
+#include "content/ContentManager.hpp"
 #include "rapidjson/filereadstream.h"
 #include "rapidjson/filewritestream.h"
 #include "rapidjson/prettywriter.h"
@@ -1851,6 +1852,10 @@ public:
 	std::pair<std::unordered_set<int>, std::unordered_set<int>> herxChatterDisableFloors;
 	std::pair<std::unordered_set<int>, std::unordered_set<int>> minimapDisableFloors;
 	int globalXPPercent = 100;
+	// The team package supplies scroll settings without taking over challenge XP.
+	bool useNativeXPScaling = false;
+	Overhaul::CookSettings cook;
+	Overhaul::CaptainSettings captain;
 	int globalGoldPercent = 100;
 	static constexpr int DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS = 16;
 	static constexpr int DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE = 8;
@@ -1876,8 +1881,11 @@ public:
 		usingCustomManager = false;
 		xpShareRange = XPSHARERANGE;
 		globalXPPercent = 100;
+		useNativeXPScaling = false;
 		globalGoldPercent = 100;
 		scrollMagicMappingBaseRadius = DEFAULT_SCROLL_MAGIC_MAPPING_BASE_RADIUS;
+		cook = Overhaul::package().cook;
+		captain = Overhaul::package().captain;
 		scrollMagicMappingRadiusPerBeatitude = DEFAULT_SCROLL_MAGIC_MAPPING_RADIUS_PER_BEATITUDE;
 		minimapShareProgress = false;
 		playerWeightPercent = 100;
@@ -2070,42 +2078,43 @@ public:
 	void readFromFile()
 	{
 		resetValues();
-		if ( PHYSFS_getRealDir("/data/gameplaymodifiers.json") )
+		const auto& package = Overhaul::package();
+		const char* directory = PHYSFS_getRealDir("/data/gameplaymodifiers.json");
+		if ( !directory ) { return; }
+		if ( Overhaul::isPackagePath(directory) )
 		{
-			std::string inputPath = PHYSFS_getRealDir("/data/gameplaymodifiers.json");
-			inputPath.append("/data/gameplaymodifiers.json");
-
-			File* fp = FileIO::open(inputPath.c_str(), "rb");
-			if ( !fp )
-			{
-				printlog("[JSON]: Error: Could not locate json file %s", inputPath.c_str());
-				return;
-			}
-			char buf[65536];
-			int count = fp->read(buf, sizeof(buf[0]), sizeof(buf));
-			buf[count] = '\0';
-			rapidjson::StringStream is(buf);
-			FileIO::close(fp);
-
-			rapidjson::Document d;
-			d.ParseStream(is);
-			if ( !d.HasMember("version") )
-			{
-				printlog("[JSON]: Error: No 'version' value in json file, or JSON syntax incorrect! %s", inputPath.c_str());
-				return;
-			}
-			int version = d["version"].GetInt();
-
-			for ( rapidjson::Value::ConstMemberIterator prop_itr = d.MemberBegin(); prop_itr != d.MemberEnd(); ++prop_itr )
-			{
-				if ( readKeyToGameplayProperty(prop_itr) )
-				{
-					usingCustomManager = true;
-				}
-			}
-			
-			printlog("[JSON]: Successfully read json file %s", inputPath.c_str());
+			scrollMagicMappingBaseRadius = package.mappingBase;
+			scrollMagicMappingRadiusPerBeatitude = package.mappingBonus;
+			usingCustomManager = true;
+			printlog("[JSON]: Successfully read json file %s/game/data/gameplaymodifiers.json", package.root.c_str());
+			return;
 		}
+
+		// Preserve the native reader for ordinary loose-file mods.
+		const std::string inputPath = std::string(directory) + "/data/gameplaymodifiers.json";
+		File* fp = FileIO::open(inputPath.c_str(), "rb");
+		if ( !fp )
+		{
+			printlog("[JSON]: Error: Could not locate json file %s", inputPath.c_str());
+			return;
+		}
+		char buf[65536];
+		const auto count = fp->read(buf, sizeof(buf[0]), sizeof(buf));
+		FileIO::close(fp);
+		rapidjson::Document d;
+		if ( count >= sizeof(buf) || d.Parse(buf, count).HasParseError() || !d.IsObject()
+			|| !d.HasMember("version") || !d["version"].IsInt() )
+		{
+			printlog("[JSON]: Invalid gameplay modifiers %s", inputPath.c_str());
+			return;
+		}
+		for ( rapidjson::Value::ConstMemberIterator it = d.MemberBegin(); it != d.MemberEnd(); ++it )
+		{
+			if ( readKeyToGameplayProperty(it) ) { usingCustomManager = true; }
+		}
+		// Preserve the original engine's XP precedence for ordinary loose-file mods.
+		useNativeXPScaling = usingCustomManager;
+		printlog("[JSON]: Successfully read json file %s", inputPath.c_str());
 	}
 
 	bool readKeyToGameplayProperty(rapidjson::Value::ConstMemberIterator& itr)

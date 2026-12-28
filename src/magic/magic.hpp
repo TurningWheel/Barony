@@ -244,7 +244,8 @@ static const int SPELL_HOLY_FIRE = 221;
 static const int SPELL_SIGIL = 222;
 static const int SPELL_SANCTUARY = 223;
 static const int SPELL_HOLY_BEAM = 224;
-static const int NUM_SPELLS = 225;
+static const int SPELL_RALLY = 225;
+static const int NUM_SPELLS = 226;
 
 #define SPELLELEMENT_CONFUSE_BASE_DURATION 2//In seconds.
 #define SPELLELEMENT_BLEED_BASE_DURATION 10//In seconds.

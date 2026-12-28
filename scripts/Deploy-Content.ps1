@@ -40,9 +40,9 @@ if ($existing) {
         throw "Local edits detected at $target. Preserve them before replacing the file."
     }
 }
-if ($Remove -and !$existing) { Write-Host 'Base XP settings already active.'; return }
+if ($Remove -and !$existing) { Write-Verbose 'No legacy deployment to retire.'; return }
 if (!$Remove -and $existing -and $previous -ceq $content.SHA256) {
-    Write-Host "Main game content current ($($content.XPPercent)% XP)."
+    Write-Host "Legacy gameplay modifiers are current."
     return
 }
 
@@ -76,5 +76,5 @@ try {
     if (Test-Path -LiteralPath $oldReceipt) { [IO.File]::Move($oldReceipt,$receipt) }
     throw
 }
-if ($Remove) { Write-Host "Restored base XP settings. Previous file saved at $backup" }
-else { Write-Host "Installed $($content.Version) in $target ($($content.XPPercent)% XP). Use Play Game." }
+if ($Remove) { Write-Host "Retired legacy gameplay modifiers. Previous file saved at $backup" }
+else { Write-Host "Installed $($content.Version) in $target." }

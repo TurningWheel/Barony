@@ -6147,6 +6147,7 @@ void actPlayer(Entity* my)
 	{
 		return;
 	}
+	my->updateCaptainAuras();
 	if ( logCheckObstacle )
 	{
 		if ( ticks % 50 == 0 )

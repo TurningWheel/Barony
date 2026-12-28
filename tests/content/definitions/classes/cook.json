@@ -1,0 +1,20 @@
+{
+  "id": "cook",
+  "version": 1,
+  "cook_hp": 51,
+  "cook_mp": 51,
+  "cook_str": 10,
+  "cook_dex": 10,
+  "cook_con": 10,
+  "cook_intelligence": 10,
+  "cook_per": 10,
+  "cook_cha": 10,
+  "cook_alchemy": 51,
+  "cook_lore": 51,
+  "cook_unarmed": 51,
+  "cook_pans": 51,
+  "cook_food_scrolls": 51,
+  "cook_fruit_juice": 51,
+  "cook_rations": 4,
+  "cook_torches": 4
+}

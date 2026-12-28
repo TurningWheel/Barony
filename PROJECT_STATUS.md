@@ -1,5 +1,15 @@
 # Engine project status
 
+## Team infrastructure · 2026-12-26 · Local candidate
+
+See [TEAM.md](TEAM.md) for current setup and verification. The Windows FMOD build, dual-profile startup, native package reader, invalid-input suite and disposable worktree tests have run locally. Captain and Cook remain compiled classes. Their starting settings now come from separate class definitions when the package is enabled.
+
+The 0.5.0 worktrees include Lua 5.4, separate ability files and full runtime paths. PhysFS opened the launch inventory and read synthetic files across the runtime subdirectories. Local tests exercised all three events in the native reader, plus the Windows FMOD build, both launch profiles and preview packaging. Startup alone does not verify gameplay.
+
+Outstanding checks include onboarding on another machine, actual class play, save/reload, paired multiplayer sessions and hosted CI. Repository rules, team invitations and publishing are separate administrator actions.
+
+## Earlier test records
+
 The development payload now enables full-floor Magic Mapping scrolls. Disposable deployment tests passed. In-game and multiplayer behavior still need verification.
 
 ## 2026-12-23 | Windows onboarding audit

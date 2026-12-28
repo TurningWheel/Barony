@@ -1,4 +1,8 @@
 {
+  "lua": {
+    "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+    "sha256": "2335B6C582A52654F94612BF10D2F4672805D05329AA6568B1D8CD9E5C6FB8E6"
+  },
   "archives": [
     {
       "name": "SDL2",

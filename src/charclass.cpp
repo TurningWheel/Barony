@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/Abilities.hpp"
 #include "game.hpp"
 #include "stat.hpp"
 #include "interface/interface.hpp"
@@ -78,6 +79,26 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_POLEARM, 50);
 		stat->setProficiency(PRO_SHIELD, 25);
 		stat->setProficiency(PRO_UNARMED, 10);
+	}
+	else if ( classnum == CLASS_CAPTAIN )
+	{
+		const auto& c = gameplayCustomManager.captain;
+		stat->MAXHP += c.hp - DEFAULT_HP;
+		stat->HP += c.hp - DEFAULT_HP;
+		stat->MAXMP += c.mp - DEFAULT_MP;
+		stat->MP += c.mp - DEFAULT_MP;
+		stat->STR += c.str;
+		stat->DEX += c.dex;
+		stat->CON += c.con;
+		stat->INT += c.intelligence;
+		stat->PER += c.per;
+		stat->CHR += c.cha;
+		stat->setProficiency(PRO_LEADERSHIP, c.leadership);
+		stat->setProficiency(PRO_RANGED, c.ranged);
+		stat->setProficiency(PRO_SWORD, c.sword);
+		stat->setProficiency(PRO_POLEARM, c.polearm);
+		stat->setProficiency(PRO_SHIELD, c.shield);
+		stat->setProficiency(PRO_UNARMED, c.unarmed);
 	}
 	// healer
 	else if ( classnum == CLASS_HEALER )
@@ -608,6 +629,21 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_STEALTH, 25);
 		stat->setProficiency(PRO_ALCHEMY, 10);
 	}
+	else if ( classnum == CLASS_COOK )
+	{
+		const auto& c = gameplayCustomManager.cook;
+		stat->HP = stat->MAXHP = stat->OLDHP = c.hp;
+		stat->MP = stat->MAXMP = c.mp;
+		stat->STR = c.str;
+		stat->DEX = c.dex;
+		stat->CON = c.con;
+		stat->INT = c.intelligence;
+		stat->PER = c.per;
+		stat->CHR = c.cha;
+		stat->setProficiency(PRO_ALCHEMY, c.alchemy);
+		stat->setProficiency(PRO_APPRAISAL, c.lore);
+		stat->setProficiency(PRO_UNARMED, c.unarmed);
+	}
 	else if ( classnum == CLASS_PALADIN )
 	{
 		// attributes
@@ -630,6 +666,22 @@ void initClassStats(const int classnum, void* myStats)
 		stat->setProficiency(PRO_APPRAISAL, 25);
 		stat->setProficiency(PRO_SHIELD, 10);
 		stat->setProficiency(PRO_LEADERSHIP, 10);
+	}
+
+	if ( !Overhaul::package().abilities.empty() && classnum >= 0 && classnum < playerClassInternalNames.size() )
+	{
+		Overhaul::Effects bonus;
+		std::string error;
+		if ( Overhaul::runAbilities(Overhaul::package(), "class_start", playerClassInternalNames[classnum].substr(6),
+			stat->HP, stat->MP, bonus, error) )
+		{
+			stat->HP += bonus.hp;
+			stat->MAXHP += bonus.hp;
+			if ( bonus.hp ) { stat->OLDHP = stat->HP; }
+			stat->MP += bonus.mp;
+			stat->MAXMP += bonus.mp;
+		}
+		else { printlog("[Content] %s", error.c_str()); }
 	}
 
 	if ( gameModeManager.currentSession.challengeRun.isActive() )
@@ -822,7 +874,7 @@ void initClass(const int player)
 		}
 	}
 	// warrior
-	else if ( client_classes[player] == CLASS_WARRIOR )
+	else if ( client_classes[player] == CLASS_WARRIOR || client_classes[player] == CLASS_CAPTAIN )
 	{
 		initClassStats(client_classes[player], stats[player]);
 
@@ -831,8 +883,10 @@ void initClass(const int player)
 			return;
 		}
 
-		// iron spear
-		item = newItem(IRON_SPEAR, SERVICABLE, 0, 1, 0, true, nullptr);
+		const bool captain = client_classes[player] == CLASS_CAPTAIN;
+		const auto& gear = gameplayCustomManager.captain;
+		item = newItem(captain && gear.weapon == "steel_halberd" ? STEEL_HALBERD : IRON_SPEAR,
+			SERVICABLE, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -845,8 +899,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		// bronze shield
-		item = newItem(BRONZE_SHIELD, SERVICABLE, 0, 1, 1, true, nullptr);
+		item = newItem(captain && gear.offhand == "steel_shield" ? STEEL_SHIELD : BRONZE_SHIELD, SERVICABLE, 0, 1, 1, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -859,8 +912,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		// leather helm
-		item = newItem(LEATHER_HELM, WORN, 0, 1, 0, true, nullptr);
+		item = newItem(captain && gear.helm == "iron_helm" ? IRON_HELM : LEATHER_HELM, WORN, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -872,8 +924,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		// iron armor
-		item = newItem(IRON_BREASTPIECE, SERVICABLE, 0, 1, 0, true, nullptr);
+		item = newItem(captain && gear.armor == "leather_breastpiece" ? LEATHER_BREASTPIECE : IRON_BREASTPIECE, SERVICABLE, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -885,8 +936,7 @@ void initClass(const int player)
 			useItem(item, player);
 		}
 
-		// boots
-		item = newItem(LEATHER_BOOTS, WORN, 0, 1, 0, true, nullptr);
+		item = newItem(captain && gear.boots == "iron_boots" ? IRON_BOOTS : LEATHER_BOOTS, WORN, 0, 1, 0, true, nullptr);
 		if ( isLocalPlayer )
 		{
 			item2 = itemPickup(player, item);
@@ -900,15 +950,14 @@ void initClass(const int player)
 
 		if ( isLocalPlayer )
 		{
-			// bread
-			item = newItem(FOOD_BREAD, SERVICABLE, 0, 1, 0, true, nullptr);
-			item2 = itemPickup(player, item);
-			free(item);
-
-			// fish
-			item = newItem(FOOD_FISH, SERVICABLE, 0, 1, 0, true, nullptr);
-			item2 = itemPickup(player, item);
-			free(item);
+			auto giveFood = [&](ItemType type, int count) {
+				if ( !count ) { return; }
+				auto* food = newItem(type, SERVICABLE, 0, count, 0, true, nullptr);
+				itemPickup(player, food);
+				free(food);
+			};
+			giveFood(FOOD_BREAD, captain ? gear.bread : 1);
+			giveFood(FOOD_FISH, captain ? gear.fish : 1);
 		}
 	}
 	// healer
@@ -3283,6 +3332,25 @@ void initClass(const int player)
 			free(item);
 		}
 	}
+	else if ( client_classes[player] == CLASS_COOK )
+	{
+		initClassStats(CLASS_COOK, stats[player]);
+		const auto& c = gameplayCustomManager.cook;
+		auto give = [&](ItemType type, int count, int slot, int appearance) {
+			if ( !count || (!isLocalPlayer && type != TOOL_FRYING_PAN) ) { return; }
+			auto* start = newItem(type, EXCELLENT, 0, count, appearance, true, nullptr);
+			auto* held = isLocalPlayer ? itemPickup(player, start) : start;
+			if ( isLocalPlayer )
+			{
+				hotbar[slot].item = held->uid;
+				free(start);
+			}
+			if ( type == TOOL_FRYING_PAN ) { useItem(held, player); }
+		};
+		give(TOOL_FRYING_PAN, c.pans, 0, 0);
+		give(SCROLL_FOOD, c.food_scrolls, 1, 0);
+		give(POTION_JUICE, c.fruit_juice, 2, 3);
+	}
 	else if ( client_classes[player] == CLASS_PALADIN )
 	{
 		initClassStats(client_classes[player], stats[player]);
@@ -3576,6 +3644,10 @@ void initClass(const int player)
 			addSpell(SPELL_CONFUSE, player, true);
 			addSpell(SPELL_TROLLS_BLOOD, player, true);
 			addSpell(SPELL_AMPLIFY_MAGIC, player, true);
+		}
+		else if ( client_classes[player] == CLASS_CAPTAIN )
+		{
+			addSpell(SPELL_RALLY, player, true);
 		}
 		else if ( client_classes[player] == CLASS_PUNISHER )
 		{

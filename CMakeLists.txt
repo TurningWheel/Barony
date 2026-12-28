@@ -1,9 +1,12 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.16)
 project(barony)
 
 if (NOT CMAKE_BUILD_TYPE)
 	set (CMAKE_BUILD_TYPE Release)
 endif(NOT CMAKE_BUILD_TYPE)
+
+# Isolate Lua from the game-specific compiler flags below.
+add_subdirectory(cmake/lua)
 
 if (DEFINED ENV{STEAMWORKS_ENABLED})
 	set (STEAMWORKS_ENABLED $ENV{STEAMWORKS_ENABLED})
@@ -622,6 +625,7 @@ if (GAME_ENABLED)
 		target_link_libraries(barony -lpthread)
 	#endif(LINUX)
   endif()
+  target_link_libraries(barony barony_lua)
   target_link_libraries(barony ${OPENGL_LIBRARIES})
   target_link_libraries(barony ${THREADS_LIBRARIES}) # TODO: Not sure what this is doing, since it doesn't appear to be working in Linux!
   target_link_libraries(barony -lm) # TODO: In Visual Studio, I bet this is something else, right?
@@ -701,6 +705,7 @@ if (EDITOR_ENABLED)
 		add_executable(${EDITOR_EXE_NAME} ${EDITOR_SOURCES} ${EDITOR_RESOURCE_FILE})
 	endif()
   endif()
+  target_link_libraries(${EDITOR_EXE_NAME} barony_lua)
   target_compile_definitions(${EDITOR_EXE_NAME} PUBLIC EDITOR) # So that shared source files know this is the editor they're dealing with. # TODO: Try using this to disable some things we don't want in the editor?
 
   if (THEORAPLAYER_ENABLED)

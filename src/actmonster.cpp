@@ -2655,6 +2655,7 @@ void actMonster(Entity* my)
 	{
 		return;
 	}
+	my->updateCaptainAuras();
 
 	if (movie || MainMenu::isCutsceneActive())
 	{

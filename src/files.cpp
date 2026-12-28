@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/MonsterSkins.hpp"
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -48,36 +49,10 @@ ConsoleVariable<int> cvar_forceHoliday("/force_holiday", 0);
 ConsoleVariable<bool> cvar_disableHoliday("/disable_holiday", false);
 #endif
 
-HolidayTheme getCurrentHoliday(bool force) {
-#ifdef EDITOR
+HolidayTheme getCurrentHoliday(bool /*force*/) {
+    // Use the original assets even when a saved profile enables seasonal themes.
     return HolidayTheme::THEME_NONE;
-#else
-    if (*cvar_disableHoliday && !force) {
-        return HolidayTheme::THEME_NONE;
-    }
-    if (*cvar_forceHoliday) {
-        const int holiday = std::clamp(*cvar_forceHoliday, 0, (int)HolidayTheme::THEME_MAX - 1);
-        return static_cast<HolidayTheme>(holiday);
-    }
-    static bool gotTime = false;
-    static int year, month, day;
-    if (!gotTime) {
-        gotTime = true;
-        getTimeAndDate(getTime(), &year, &month, &day,
-            nullptr, nullptr, nullptr);
-    }
-    if (month == 10 || (month == 11 && day == 1)) {
-        return HolidayTheme::THEME_HALLOWEEN;
-    }
-    else if (month == 12 || (month == 1 && day == 1)) {
-        return HolidayTheme::THEME_XMAS;
-    }
-    else {
-        return HolidayTheme::THEME_NONE;
-    }
-#endif
 }
-
 bool isCurrentHoliday(bool force) {
     return getCurrentHoliday(force) != HolidayTheme::THEME_NONE;
 }
@@ -2202,6 +2177,105 @@ void openLogFile() {
 
 -------------------------------------------------------------------------------*/
 
+int rallyBannerSprite = -1;
+
+// Pixel-art version of the Captain's black pennant and silver tree.
+void registerRallySprites()
+{
+	rallyBannerSprite = -1;
+	if ( imgref + 2 > MAXTEXTURES ) { return; }
+	auto surface = [](int w, int h) {
+		return SDL_CreateRGBSurface(0, w, h, 32, 0xff, 0xff00, 0xff0000, 0xff000000);
+	};
+	auto* cloth = surface(56, 128);
+	auto* spark = surface(12, 12);
+	if ( !cloth || !spark )
+	{
+		SDL_FreeSurface(cloth);
+		SDL_FreeSurface(spark);
+		return;
+	}
+	auto dot = [&](int x, int y, Uint32 color) {
+		SDL_Rect r{x, y, 1, 1};
+		SDL_FillRect(cloth, &r, color);
+	};
+	auto line = [&](int x, int y, int u, int v, Uint32 color) {
+		const int n = std::max(1, std::max(abs(u - x), abs(v - y)));
+		for ( int i = 0; i <= n; ++i ) { dot(x + (u-x)*i/n, y + (v-y)*i/n, color); }
+	};
+	const Uint32 silver = 0xffe5e2de, edge = 0xff97918c, bronze = 0xff527999;
+	SDL_FillRect(cloth, nullptr, 0);
+	line(27, 0, 27, 127, 0xff27323c);
+	line(28, 0, 28, 127, bronze);
+	line(29, 0, 29, 127, 0xff18222c);
+	for ( int y = 8; y <= 121; ++y )
+	{
+		const int width = 17 - std::max(0, y - 70) / 3;
+		for ( int x = -width; x <= width; ++x )
+		{
+			const int shade = 29 + int(6 * sin(x * .57 + y * .08) + 3 * cos(y * .43));
+			dot(28+x, y, 0xff050200 + shade * 0x10101);
+		}
+		for ( int side : {-1, 1} )
+		{
+			dot(28 + side * width, y, edge);
+			if ( y > 15 && width > 2 ) { dot(28 + side * (width-2), y, 0xff58514e); }
+		}
+	}
+	for ( int y = 5; y <= 8; ++y ) { line(4, y, 52, y, y == 6 ? bronze : 0xff242a31); }
+	for ( int x = 11; x <= 45; ++x )
+	{
+		dot(x, 10, bronze);
+		dot(x, 12 + (x % 2), silver);
+		dot(x, 15, bronze);
+	}
+	line(28, 35, 28, 67, silver);
+	for ( int side : {-1, 1} )
+	{
+		auto twig = [&](int x, int y, int u, int v) { line(28+side*x, y, 28+side*u, v, silver); };
+		twig(1, 53, 1, 66);
+		for ( int j = 0; j < 3; ++j )
+		{
+			int y = 56 - 6*j, w = 12 - 3*j;
+			twig(0, y, w/2, y-6);
+			twig(w/2, y-6, w, y-7);
+			twig(w, y-7, w-1, y-10);
+			twig(w/2, y-6, w/2, y-11);
+			twig(w/2, y-11, w/2-2, y-12);
+			twig(1, 64+j, 9-2*j, 68+j);
+			twig(9-2*j, 68+j, 8-2*j, 71+j);
+		}
+		for ( int j = 0; j < 3; ++j )
+		{
+			int x = 5*j, y = 24+2*j;
+			twig(x, y-1, x, y+1);
+			twig(x-1, y, x+1, y);
+		}
+		twig(10, 81, 7, 87);
+		twig(7, 87, 8, 93);
+		twig(0, 116, 2, 111);
+		twig(2, 111, 0, 107);
+	}
+	SDL_FillRect(spark, nullptr, 0);
+	for ( int y = 0; y < 12; ++y )
+	{
+		for ( int x = 0; x < 12; ++x )
+		{
+			const int r = (x-6)*(x-6) + (y-6)*(y-6);
+			SDL_Rect pixel{x,y,1,1};
+			if ( r <= 32 ) { SDL_FillRect(spark, &pixel, r < 8 ? 0xfffff9ef : 0x99ffe1aa); }
+		}
+	}
+	rallyBannerSprite = numsprites;
+	for ( auto* image : { cloth, spark } )
+	{
+		sprites[numsprites++] = allsurfaces[imgref] = image;
+		image->userdata = reinterpret_cast<void*>(static_cast<uintptr_t>(imgref));
+		GL_CHECK_ERR(glLoadTexture(image, imgref));
+		++imgref;
+	}
+}
+
 SDL_Surface* loadImage(char const * const filename)
 {
 	char full_path[PATH_MAX];
@@ -4064,6 +4138,14 @@ bool physfsModelIndexUpdate(int &start, int &end)
 
 -------------------------------------------------------------------------------*/
 
+// Appended package meshes can change without a game version change.
+// Keep them out of the shared base cache in both directions.
+static Uint32 cachedModelCount()
+{
+	const int first = Overhaul::MonsterSkins::firstModel();
+	return first < 0 ? nummodels : static_cast<Uint32>(first);
+}
+
 void saveModelCache() {
 	File* model_cache;
 	const std::string cache_path = std::string(outputdir) + "/models.cache";
@@ -4071,7 +4153,7 @@ void saveModelCache() {
 		char modelCacheHeader[32] = "BARONY";
 		strcat(modelCacheHeader, VERSION);
 		model_cache->write(&modelCacheHeader, sizeof(char), strlen(modelCacheHeader));
-		for (size_t model_index = 0; model_index < nummodels; model_index++) {
+		for (size_t model_index = 0; model_index < cachedModelCount(); model_index++) {
 			polymodel_t* cur = &polymodels[model_index];
 			model_cache->write(&cur->numfaces, sizeof(cur->numfaces), 1);
 			model_cache->write(cur->faces, sizeof(polytriangle_t), cur->numfaces);
@@ -4155,7 +4237,7 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
 					goto generate;
 				}
                 
-                for ( size_t model_index = 0; model_index < nummodels; model_index++ ) {
+                for ( size_t model_index = 0; model_index < cachedModelCount(); model_index++ ) {
                     updateLoadingScreen(30 + ((real_t)model_index / nummodels) * 30.0);
                     polymodel_t* cur = &polymodels[model_index];
   
@@ -4181,6 +4263,12 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
                     }
                 }
                 
+                if ( cachedModelCount() < nummodels )
+                {
+                    FileIO::close(model_cache);
+                    start = cachedModelCount();
+                    goto generate;
+                }
                 printlog("successfully loaded model cache.\n");
                 FileIO::close(model_cache);
                 return;
@@ -5138,7 +5226,7 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
 		list_FreeAll(&quads);
 	}
 #ifndef NINTENDO
-    if (!isCurrentHoliday() && useModelCache) {
+    if (!isCurrentHoliday() && useModelCache && start < cachedModelCount()) {
 		saveModelCache();
     }
 #endif

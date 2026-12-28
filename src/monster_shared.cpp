@@ -18,6 +18,7 @@
 #include "monster.hpp"
 #include "shops.hpp"
 #include "net.hpp"
+#include "content/MonsterSkins.hpp"
 
 #include <cassert>
 
@@ -77,6 +78,15 @@ void Entity::initMonster(int mySprite)
 	flags[INVISIBLE] = false;
 
 	Monster monsterType = this->getMonsterTypeFromSprite();
+	if ( Overhaul::MonsterSkins::firstModel() >= 0 )
+	{
+		const int radius = Overhaul::MonsterSkins::radius(Overhaul::MonsterSkins::frame(sprite));
+		if ( radius )
+		{
+			sizex = std::max(sizex, radius);
+			sizey = std::max(sizey, radius);
+		}
+	}
 
     if (monsterType != SPIDER) {
 	    focalx = limbs[monsterType][0][0];

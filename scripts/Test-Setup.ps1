@@ -34,13 +34,7 @@ if (!$Fallback) {
     Assert-MatchingFiles $sdk.Dll "$runtime\fmod.dll"
     $content = & "$PSScriptRoot\Validate-Content.ps1"
     $target = "$runtime\$($content.RelativePath)"
-    if ($content.Enabled) {
-        Assert-MatchingFiles $content.File $target
-        $receipt = "$BaronyDev\content-staging\runtime-fmod-gameplaymodifiers.sha256"
-        if ([IO.File]::ReadAllText($receipt).Trim() -ne $content.SHA256) { throw 'Deployment receipt mismatch.' }
-        Write-Host "PASS: enabled native file and receipt match source ($($content.XPPercent)% XP)."
-    } elseif (Test-Path -LiteralPath $target) {
-        throw 'The disabled gameplay file is still present. Run Deploy-Content.ps1.'
-    }
+    if (Test-Path -LiteralPath $target) { throw "Unexpected runtime override: $target" }
+    Write-Host "PASS: package $($content.Version) validated for direct mounting."
 }
 Write-Host "PASS: checked launch shortcuts, Release executable, DLLs and sample assets in $runtime"

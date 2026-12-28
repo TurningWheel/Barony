@@ -994,6 +994,10 @@ void ItemTooltips_t::readItemsFromFile()
 		items[i].attributes = tmpItems[i].attributes;
 		if ( i == SPELL_ITEM )
 		{
+			if ( tmpItems[i].imagePaths.size() == SPELL_RALLY )
+			{
+				tmpItems[i].imagePaths.push_back("items/images/spells/divine_sanctuary.png");
+			}
 			items[i].variations = 1;
 		}
 		else
@@ -1455,6 +1459,22 @@ void ItemTooltips_t::readItemsFromFile()
 	}
 
 	itemsJsonHashRead = hash;
+	// Register the class spell after checking the native item database.
+	spellItem_t rally{};
+	rally.id = SPELL_RALLY;
+	rally.internalName = "spell_rally";
+	rally.name = "Rally";
+	rally.name_lowercase = "rally";
+	rally.spellType = SPELL_TYPE_SELF;
+	rally.spellTypeStr = "SELF";
+	rally.skillID = PRO_THAUMATURGY;
+	rally.mana = 20;
+	rally.duration = 10 * TICKS_PER_SECOND;
+	rally.radius = HEAL_RADIUS;
+	rally.difficulty = 0;
+	rally.hasExpandedJSON = true;
+	spellItems[rally.id] = rally;
+	spellNameStringToSpellID[rally.internalName] = rally.id;
 	if ( itemsJsonHashRead != kItemsJsonHash )
 	{
 		printlog("[JSON]: Notice: items.json unknown hash, achievements are disabled: %d", itemsJsonHashRead);
@@ -1622,6 +1642,7 @@ void ItemTooltips_t::readItemLocalizationsFromFile(bool forceLoadBaseDirectory)
 	}
 	for ( auto& spell : spellItems )
 	{
+		if ( spell.first == SPELL_RALLY ) { continue; }
 		spell.second.name = spellNameLocalizations[spell.second.internalName];
 		spell.second.name_lowercase = spell.second.name;
 		lowercaseString(spell.second.name_lowercase);
@@ -2455,6 +2476,13 @@ std::string ItemTooltips_t::getSpellDescriptionText(const int player, Item& item
 	if ( !spell || spellItems.find(spell->ID) == spellItems.end() )
 	{
 		return defaultString;
+	}
+	if ( spell->ID == SPELL_RALLY )
+	{
+		const auto& c = gameplayCustomManager.captain;
+		return "Plant a banner for " + std::to_string(c.rally_seconds)
+			+ " seconds.\nAllies within 8 tiles gain +" + std::to_string(c.rally_ac)
+			+ " AC\nand 1 MP every " + std::to_string(c.rally_mp_interval) + " seconds.";
 	}
 	std::string templateName = "template_desc_";
 	templateName += spellItems[spell->ID].internalName;
@@ -10017,6 +10045,25 @@ void ClassHotbarConfig_t::init()
 	}
 
 	readFromFile(HOTBAR_LAYOUT_DEFAULT_CONFIG);
+	auto& captain = ClassHotbarsDefault[CLASS_CAPTAIN];
+	for ( auto* layout : { &captain.layoutClassic, &captain.layoutModern } )
+	{
+		if ( layout->hasData ) { continue; }
+		const auto& gear = Overhaul::package().captain;
+		layout->hotbar[0].itemTypes = { gear.weapon == "iron_spear" ? IRON_SPEAR : STEEL_HALBERD };
+		layout->hotbar[1].itemTypes = { gear.offhand == "steel_shield" ? STEEL_SHIELD : BRONZE_SHIELD };
+		layout->hotbar[2].itemTypes = { 10000 + SPELL_RALLY };
+		layout->hasData = true;
+	}
+	auto& cook = ClassHotbarsDefault[CLASS_COOK];
+	for ( auto* layout : { &cook.layoutClassic, &cook.layoutModern } )
+	{
+		if ( layout->hasData ) { continue; }
+		layout->hotbar[0].itemTypes = { TOOL_FRYING_PAN };
+		layout->hotbar[1].itemTypes = { SCROLL_FOOD };
+		layout->hotbar[2].itemTypes = { POTION_JUICE };
+		layout->hasData = true;
+	}
 	readFromFile(HOTBAR_LAYOUT_CUSTOM_CONFIG);
 }
 
@@ -11482,18 +11529,12 @@ bool Mods::removePathFromMountedFiles(std::string findStr)
 bool Mods::clearAllMountedPaths()
 {
 	bool success = true;
-	char** i;
-	for ( i = PHYSFS_getSearchPath(); *i != NULL; i++ )
+	char** paths = PHYSFS_getSearchPath();
+	if ( !paths ) { return false; }
+	for ( char** i = paths; *i != NULL; i++ )
 	{
-        const std::string xmas = (std::string(datadir) + "/") + holidayThemeDirs[HolidayTheme::THEME_XMAS];
-        const std::string halloween = (std::string(datadir) + "/") + holidayThemeDirs[HolidayTheme::THEME_HALLOWEEN];
-    
-		std::string line = *i;
-		if (line.compare(outputdir) != 0 &&
-            line.compare(datadir) != 0 &&
-            line.compare(halloween) != 0 &&
-            line.compare(xmas) != 0 &&
-            line.compare("./") != 0) // don't unmount the base directories
+		const std::string line = *i;
+		if ( !Overhaul::isPackagePath(line) && line != outputdir && line != datadir && line != "./" )
 		{
 			if ( PHYSFS_unmount(*i) == 0 )
 			{
@@ -11507,7 +11548,7 @@ bool Mods::clearAllMountedPaths()
 		}
 	}
 	Mods::numCurrentModsLoaded = -1;
-	PHYSFS_freeList(*i);
+	PHYSFS_freeList(paths);
 	return success;
 }
 

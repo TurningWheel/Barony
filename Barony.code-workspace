@@ -1,0 +1,459 @@
+{
+  "folders": [
+    {
+      "name": "Engine",
+      "path": "."
+    },
+    {
+      "name": "Content",
+      "path": "../Barony-Content"
+    }
+  ],
+  "extensions": {
+    "recommendations": [
+      "ms-vscode.cpptools",
+      "ms-vscode.powershell",
+      "sumneko.lua"
+    ]
+  },
+  "settings": {
+    "C_Cpp.default.cppStandard": "c++17",
+    "C_Cpp.default.includePath": [
+      "${workspaceFolder:Engine}/src",
+      "${workspaceFolder:Engine}/../BaronyDev/deps/include",
+      "${workspaceFolder:Engine}/../BaronyDev/deps/include/SDL2"
+    ],
+    "Lua.runtime.version": "Lua 5.4",
+    "json.schemas": [
+      {
+        "fileMatch": [
+          "**/definitions/abilities/**/*.json",
+          "!**/definitions/abilities/**/rally.json",
+          "!**/definitions/abilities/**/commanding_presence.json",
+          "!**/definitions/abilities/**/double_strength.json"
+        ],
+        "url": "./schemas/abilities/ability.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/definitions/items/**/scroll_magicmapping.json"
+        ],
+        "url": "./schemas/items/scrolls/scroll_magicmapping.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/definitions/classes/captain.json"
+        ],
+        "url": "./schemas/classes/captain.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/definitions/classes/cook.json"
+        ],
+        "url": "./schemas/classes/cook.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/content.json"
+        ],
+        "url": "./schemas/content.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/game/data/gameplaymodifiers.json"
+        ],
+        "url": "./schemas/game/data/gameplaymodifiers.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/definitions/abilities/**/rally.json"
+        ],
+        "url": "./schemas/abilities/rally.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/definitions/abilities/**/commanding_presence.json"
+        ],
+        "url": "./schemas/abilities/commanding_presence.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/definitions/abilities/**/double_strength.json"
+        ],
+        "url": "./schemas/abilities/double_strength.schema.json"
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "inputs": [
+      {
+        "id": "branch",
+        "type": "promptString",
+        "description": "New branch name, for example feature/cook-balance"
+      },
+      {
+        "id": "project",
+        "type": "pickString",
+        "description": "Choose the repositories to update",
+        "options": [
+          "Both",
+          "Barony",
+          "Barony-Content"
+        ]
+      },
+      {
+        "id": "abilityId",
+        "type": "promptString",
+        "description": "Ability id in snake_case"
+      },
+      {
+        "id": "abilityEvent",
+        "type": "pickString",
+        "description": "When does it run?",
+        "options": [
+          "class_start",
+          "ration_buff",
+          "rally_cast"
+        ]
+      },
+      {
+        "id": "abilityClass",
+        "type": "pickString",
+        "description": "Target class (Rally supports captain or all)",
+        "options": [
+          "all",
+          "barbarian",
+          "warrior",
+          "healer",
+          "rogue",
+          "wanderer",
+          "cleric",
+          "merchant",
+          "wizard",
+          "arcanist",
+          "joker",
+          "sexton",
+          "ninja",
+          "monk",
+          "conjurer",
+          "accursed",
+          "mesmer",
+          "brewer",
+          "machinist",
+          "punisher",
+          "shaman",
+          "hunter",
+          "bard",
+          "sapper",
+          "scion",
+          "hermit",
+          "paladin",
+          "cook",
+          "captain"
+        ]
+      },
+      {
+        "id": "abilityPower",
+        "type": "promptString",
+        "description": "Initial HP, minutes or MP (1–100)",
+        "default": "1"
+      }
+    ],
+    "tasks": [
+      {
+        "label": "Barony Status",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Status"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Check updates",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Check"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Content paths",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Paths"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Setup",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Setup.ps1"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Doctor",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Doctor"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Validate",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Validate-Content.ps1"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Test",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Test"
+        ],
+        "problemMatcher": [],
+        "group": {
+          "kind": "test",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "Barony Test native loader",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Native"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Test worktrees",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Test-Worktrees.ps1"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Test startup",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Smoke"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Build",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Build.ps1"
+        ],
+        "problemMatcher": [],
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "Barony Prepare",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Prepare"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Launch",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Launch-Content.ps1"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Build and launch",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Launch-Content.ps1",
+          "-Build"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Vanilla",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Launch-Content.ps1",
+          "-Vanilla"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony New feature",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Feature",
+          "-Name",
+          "${input:branch}",
+          "-Project",
+          "${input:project}"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Update",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Team.ps1",
+          "Update",
+          "-Project",
+          "${input:project}"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony Package preview",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/Package.ps1",
+          "-Preview"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "Barony New ability",
+        "type": "process",
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder:Engine}/scripts/New-Ability.ps1",
+          "-Id",
+          "${input:abilityId}",
+          "-Event",
+          "${input:abilityEvent}",
+          "-Class",
+          "${input:abilityClass}",
+          "-Power",
+          "${input:abilityPower}"
+        ],
+        "problemMatcher": []
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Barony • FMOD (attach to game)",
+        "type": "cppvsdbg",
+        "request": "attach",
+        "processId": "${command:pickProcess}"
+      }
+    ]
+  }
+}

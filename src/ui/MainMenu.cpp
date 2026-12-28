@@ -1,5 +1,6 @@
 #include "../main.hpp"
 #include "MainMenu.hpp"
+#include "../content/LobbyCompatibility.hpp"
 #include "Frame.hpp"
 #include "Image.hpp"
 #include "Field.hpp"
@@ -613,7 +614,7 @@ namespace MainMenu {
 		bool bobbing_enabled = true;
 		bool light_flicker_enabled = true;
 		bool hold_to_activate_enabled = true;
-        bool holiday_themes_enabled = true;
+        bool holiday_themes_enabled = false;
         struct Video video;
 		bool use_frame_interpolation = true;
 		bool vertical_split_enabled = false;
@@ -2922,7 +2923,7 @@ namespace MainMenu {
 		flickerLights = light_flicker_enabled;
 		*cvar_hold_to_activate = hold_to_activate_enabled;
         bool oldDisableHoliday = *cvar_disableHoliday;
-        *cvar_disableHoliday = !holiday_themes_enabled;
+        *cvar_disableHoliday = true;
         if (initialized && oldDisableHoliday != *cvar_disableHoliday) {
             (void)remountBaseDataFolders();
         }
@@ -7556,9 +7557,7 @@ bind_failed:
         };
         
 		y += settingsAddSubHeader(*settings_subwindow, y, "holiday_themes", Language::get(6022));
-		y += settingsAddBooleanOption(*settings_subwindow, y, "holiday_themes", Language::get(6023), Language::get(6024),
-			allSettings.holiday_themes_enabled, [](Button& button){soundToggleSetting(button); allSettings.holiday_themes_enabled = button.isPressed();});
-        y += settingsAddCustomize(*settings_subwindow, y, "holiday_credits", Language::get(6025), Language::get(6027), holiday_credits_fn);
+		y += settingsAddCustomize(*settings_subwindow, y, "holiday_credits", Language::get(6025), Language::get(6027), holiday_credits_fn);
         
         auto holiday_credits_button = settings_subwindow->findButton("setting_holiday_credits_customize_button");
         if (holiday_credits_button) {
@@ -7602,7 +7601,6 @@ bind_failed:
 
 		hookSettings(*settings_subwindow,
 			{
-                {Setting::Type::Boolean, "holiday_themes"},
                 {Setting::Type::Customize, "holiday_credits"},
                 {Setting::Type::Field, "port_number"},
                 {Setting::Type::Boolean, "crossplay"},
@@ -7610,7 +7608,6 @@ bind_failed:
 #else
 		hookSettings(*settings_subwindow,
 			{
-                {Setting::Type::Boolean, "holiday_themes"},
                 {Setting::Type::Customize, "holiday_credits"},
                 {Setting::Type::Field, "port_number"},
             });
@@ -7618,12 +7615,11 @@ bind_failed:
 #else // defined(NINTENDO)
 		hookSettings(*settings_subwindow,
 			{
-                {Setting::Type::Boolean, "holiday_themes"},
                 {Setting::Type::Customize, "holiday_credits"},
             });
 #endif
-		settingsSubwindowFinalize(*settings_subwindow, y, {Setting::Type::Boolean, "holiday_themes"});
-		settingsSelect(*settings_subwindow, {Setting::Type::Boolean, "holiday_themes"});
+		settingsSubwindowFinalize(*settings_subwindow, y, {Setting::Type::Customize, "holiday_credits"});
+		settingsSelect(*settings_subwindow, {Setting::Type::Customize, "holiday_credits"});
 	}
  
     static void settingsOnline(Button& button) {
@@ -12521,6 +12517,7 @@ bind_failed:
                     case MAXPLAYERS + 4: error_str = Language::get(1382); break;
                     case MAXPLAYERS + 5: error_str = Language::get(1383); break;
 					case MAXPLAYERS + 6: error_str = Language::get(6123); break;
+                    case MAXPLAYERS + 7: error_str = "Team build or content mismatch. Check both launch profiles."; break;
                     default: error_str = Language::get(1384); break;
                     }
 
@@ -12834,7 +12831,11 @@ bind_failed:
 	    Uint32 appearanceAndRace = ((Uint8)stats[index]->stat_appearance << 8); // store in bits 8 - 15
 	    appearanceAndRace |= (Uint8)stats[index]->playerRace; // store in bits 0 - 7
 	    SDLNet_Write32(appearanceAndRace, &net_packet->data[44]);
-	    stringCopy((char*)net_packet->data + 48, VERSION, 8, sizeof(VERSION));
+	    static_assert(NET_PACKET_SIZE >= Overhaul::Lobby::joinSize, "Join packet too large");
+	    if (!Overhaul::Lobby::write(net_packet->data, net_packet->maxlen, VERSION, Overhaul::package().digest)) {
+	        printlog("[Content] Unable to prepare join request");
+	        return;
+	    }
 	    net_packet->data[56] = index;
 	    if (loadingsavegame) {
 		    // send over the map seed being used
@@ -12846,7 +12847,7 @@ bind_failed:
 		SDLNet_Write32(loadinglobbykey, &net_packet->data[65]); // send unique lobby key
 	    net_packet->address.host = net_server.host;
 	    net_packet->address.port = net_server.port;
-	    net_packet->len = 69;
+	    net_packet->len = Overhaul::Lobby::joinSize;
 
 	    /*if (!directConnect) {
 		    sendPacket(net_sock, -1, net_packet, 0);
@@ -13340,6 +13341,31 @@ failed:
 				}
 			}
 		}
+		auto& cook = data[CLASS_COOK];
+		// Class selection runs before the session loads its modifiers.
+		GameplayCustomManager preview;
+		preview.readFromFile();
+		const auto& settings = preview.cook;
+		gameplayCustomManager.cook = settings;
+		gameplayCustomManager.captain = preview.captain;
+		auto& captain = data[CLASS_CAPTAIN];
+		captain = data.at(CLASS_WARRIOR);
+		captain.internal_name = "captain";
+		captain.hp = preview.captain.hp;
+		captain.mp = preview.captain.mp;
+		captain.linePaddings.clear();
+		captain.text = "Captain\nLead your allies.\nNearby allies gain 1 AC per\n"
+			+ std::to_string(preview.captain.presence_divisor) + " of your own AC.\n\nRally plants a banner.\nInside its ring, you and\nyour allies gain armor\nand recover mana.";
+		cook.internal_name = "cook";
+		cook.hp = settings.hp;
+		cook.mp = settings.mp;
+		cook.text = "Cook\nTurn scraps into meals with\nfewer rations and torches.\nYour meal buffs last longer\nand can grant double stats.\n\nUse your scrolls for food\nand find fuel for your pan.";
+		cook.survivalComplexity = { {3, "***", average}, {3, "***", average} };
+		for ( int weight : classStatGrowth[CLASS_COOK] )
+		{
+			cook.statRatingsStrings.push_back(weight > 4 ? "good" : "poor");
+			cook.statRatings.push_back(weight > 4 ? good : poor);
+		}
 		init = true;
 		printlog("[JSON]: Successfully read json file %s", inputPath.c_str());
 	}
@@ -13543,7 +13569,7 @@ failed:
 	std::vector<const char*> reducedClassList(int index) {
 		std::vector<const char*> result;
 		result.reserve(num_classes);
-		for (int c = CLASS_BARBARIAN; c <= CLASS_PALADIN; ++c) {
+		for (int c = CLASS_BARBARIAN; c < NUMCLASSES; ++c) {
 			if (isCharacterValidFromDLC(*stats[index], c) == VALID_OK_CHARACTER) {
 				result.emplace_back(classes_in_order[c]);
 			}
@@ -16637,6 +16663,7 @@ failed:
 
 	int playerClassLangEntryCapitalized(int classnum)
 	{
+		if ( classnum == CLASS_COOK ) { return 6773; }
 		if ( classnum >= CLASS_BARBARIAN && classnum <= CLASS_HUNTER )
 		{
 			return 5348 + classnum;
@@ -16693,7 +16720,7 @@ failed:
   		    static auto class_desc_fn = [](Field& field, int index){
 			    const int i = std::min(std::max(0, client_classes[index]), (Sint32)(ClassDescriptions::data.size() - 1));
 				field.setText(ClassDescriptions::data[i].text.c_str());
-			    if (i < CLASS_CONJURER) {
+			    if (i < CLASS_CONJURER || i == CLASS_COOK || i == CLASS_CAPTAIN) {
 			        field.addColorToLine(0, color_dlc0);
 			    } else if (i < CLASS_MACHINIST) {
 			        field.addColorToLine(0, color_dlc1);
@@ -16898,8 +16925,8 @@ failed:
         } else {
 		    static auto class_name_fn = [](Field& field, int index){
 			    const int i = std::min(std::max(0, client_classes[index]), num_classes - 1);
-			    field.setText(Language::get(playerClassLangEntryCapitalized(i)));
-			    if (i < CLASS_CONJURER) {
+			    field.setText(i == CLASS_CAPTAIN ? "Captain" : Language::get(playerClassLangEntryCapitalized(i)));
+			    if (i < CLASS_CONJURER || i == CLASS_COOK || i == CLASS_CAPTAIN) {
 			        field.setColor(color_dlc0);
 			    } else if (i < CLASS_MACHINIST) {
 			        field.setColor(color_dlc1);
@@ -17102,12 +17129,12 @@ failed:
 			}
 			if (isCharacterValidFromDLC(*stats[index], c) == VALID_OK_CHARACTER) {
 				if (strcmp(name, current_class_name) == 0) {
-					button->setIcon((prefix + full_class.image_highlighted).c_str());
+					button->setIcon(full_class.icon(prefix, full_class.image_highlighted).c_str());
 				} else {
-					button->setIcon((prefix + full_class.image).c_str());
+					button->setIcon(full_class.icon(prefix, full_class.image).c_str());
 				}
 			} else {
-				button->setIcon((prefix + full_class.image_locked).c_str());
+				button->setIcon(full_class.icon(prefix, full_class.image_locked).c_str());
 			}
 			button->setColor(makeColor(255, 255, 255, 255));
 			button->setHighlightColor(makeColor(255, 255, 255, 255));
@@ -17121,28 +17148,9 @@ failed:
 			button->setWidgetSearchParent(((std::string("card") + std::to_string(index)).c_str()));
 			button->setWidgetLeft(c == 0 ? classes_in_order[num_classes - 1] : classes_in_order[c - 1]);
             button->setWidgetRight(c == num_classes - 1 ? classes_in_order[0] : classes_in_order[c + 1]);
-			if (c == 0) {
-				button->setWidgetUp(classes_in_order[num_classes - 1]);
-			} else if (c == 1) {
-				button->setWidgetUp(classes_in_order[num_classes - 4]);
-			} else if (c == 2) {
-                button->setWidgetUp(classes_in_order[num_classes - 3]);
-            } else if (c == 3) {
-                button->setWidgetUp(classes_in_order[num_classes - 2]);
-            } else {
-                button->setWidgetUp(classes_in_order[c - 4]);
-            }
-            if (c == num_classes - 1) {
-                button->setWidgetDown(classes_in_order[0]);
-            } else if (c == num_classes - 2) {
-                button->setWidgetDown(classes_in_order[3]);
-            } else if (c == num_classes - 3) {
-                button->setWidgetDown(classes_in_order[2]);
-            } else if (c == num_classes - 4) {
-                button->setWidgetDown(classes_in_order[1]);
-            } else {
-                button->setWidgetDown(classes_in_order[c + 4]);
-            }
+			const int bottom = c % 4 + 4 * ((num_classes - 1 - c % 4) / 4);
+			button->setWidgetUp(classes_in_order[c < 4 ? bottom : c - 4]);
+			button->setWidgetDown(classes_in_order[c == bottom ? c % 4 : c + 4]);
 			button->addWidgetAction("MenuStart", "confirm");
 			button->addWidgetAction("MenuPageRightAlt", "chat");
 			button->addWidgetAction("MenuPageLeftAlt", "privacy");
@@ -17315,12 +17323,12 @@ failed:
                     // set button icon
 					if (isCharacterValidFromDLC(*stats[index], class_index) == VALID_OK_CHARACTER) {
 						if (button->isSelected() || button->isHighlighted() || client_classes[index] == class_index) {
-							button->setIcon((prefix + full_class.image_highlighted).c_str());
+							button->setIcon(full_class.icon(prefix, full_class.image_highlighted).c_str());
 						} else {
-							button->setIcon((prefix + full_class.image).c_str());
+							button->setIcon(full_class.icon(prefix, full_class.image).c_str());
 						}
 					} else {
-						button->setIcon((prefix + full_class.image_locked).c_str());
+						button->setIcon(full_class.icon(prefix, full_class.image_locked).c_str());
 					}
 				}
 
@@ -17969,7 +17977,7 @@ failed:
 		class_text->setSize(SDL_Rect{96, 236, 138, 32});
 		static auto class_text_fn = [](Field& field, int index){
 			int i = std::min(std::max(0, client_classes[index]), num_classes - 1);
-            field.setText(Language::get(playerClassLangEntryCapitalized(i)));
+            field.setText(i == CLASS_CAPTAIN ? "Captain" : Language::get(playerClassLangEntryCapitalized(i)));
 		};
 		class_text->setFont(smallfont_outline);
 		class_text->setJustify(Field::justify_t::CENTER);
@@ -18003,7 +18011,7 @@ failed:
 					button.setBackgroundActivated("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/ClassSelect_IconBGDesertersPress_00.png");
 					break;
 				}
-				button.setIcon((std::string("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/") + find->second.image_highlighted).c_str());
+				button.setIcon(find->second.icon("*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/", find->second.image_highlighted).c_str());
 			}
 		};
 
@@ -24140,7 +24148,7 @@ failed:
         const auto class_find = classes.find(class_name);
         if (class_find != classes.end()) {
             std::string class_img_path = "#*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
-            class_img_path += class_find->second.image_highlighted;
+            class_img_path = class_find->second.icon(class_img_path, class_find->second.image_highlighted);
             auto class_img = subframe->addImage(
                 SDL_Rect{2, 0, 54, 54},
                 0xffffffff,
@@ -37095,7 +37103,7 @@ failed:
 						if ( class_find != classes.end() )
 						{
 							itemImg->path = "*images/ui/Main Menus/Play/PlayerCreation/ClassSelection/";
-							itemImg->path += class_find->second.image_highlighted;
+							itemImg->path = class_find->second.icon(itemImg->path, class_find->second.image_highlighted);
 						}
 					}
 

@@ -225,6 +225,11 @@ namespace MainMenu {
 		const char* image;
 		const char* image_highlighted;
 		const char* image_locked;
+		std::string icon(const std::string& prefix, const char* filename) const
+		{
+			if ( filename[0] != '/' ) { return prefix + filename; }
+			return prefix.substr(0, prefix.find_first_not_of("#*")) + (filename + 1);
+		}
 	};
 
 	const std::unordered_map<std::string, Class> classes = {
@@ -378,6 +383,18 @@ namespace MainMenu {
 			"ClassSelect_Icon_HermitOn_00.png",
 			"ClassSelect_Icon_HermitLocked_00.png",
 			}},
+		{ "captain", {
+			DLC::Base,
+			"/items/images/SteelHalberd.png",
+			"/items/images/SteelHalberd.png",
+			"/items/images/SteelHalberd.png",
+			}},
+		{ "cook", {
+			DLC::Base,
+			"/items/images/frypan.png",
+			"/items/images/frypan.png",
+			"/items/images/frypan.png",
+			}},
 		{ "paladin", {
 			DLC::DesertersAndDisciples,
 			"ClassSelect_Icon_Paladin_00.png",
@@ -392,7 +409,7 @@ namespace MainMenu {
 		"wizard", "arcanist", "joker", "sexton",
 		"ninja", "monk", "conjurer", "accursed",
 		"mesmer", "brewer", "mechanist", "punisher",
-		"shaman", "hunter", "bard", "sapper", "scion", "hermit", "paladin"
+		"shaman", "hunter", "bard", "sapper", "scion", "hermit", "paladin", "cook", "captain"
 	};
 
 #ifdef STEAMWORKS

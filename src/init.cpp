@@ -57,16 +57,22 @@ static ConsoleVariable<bool> cvar_sdl_disablejoystickrawinput("/sdl_joystick_raw
 #include <future>
 #include <chrono>
 
+#include "content/ContentManager.hpp"
+#include "content/MonsterSkins.hpp"
+#include <cstdlib>
+
 bool mountBaseDataFolders() {
-    if (isCurrentHoliday()) {
-        const auto holiday = getCurrentHoliday();
-        const auto holiday_dir = holidayThemeDirs[holiday];
-        const auto holiday_dir_str = (std::string(datadir) + "/") + holiday_dir;
-        if (!PHYSFS_mount(holiday_dir_str.c_str(), NULL, 1)) {
-            printlog("[PhysFS]: unsuccessfully mounted holiday %s folder. Error: %s",
-                holiday_dir_str.c_str(), PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-            return false;
-        }
+    const char* root = std::getenv("BARONY_CONTENT_ROOT");
+    std::string error;
+    if (!Overhaul::mount(root ? root : "", error)) {
+        printlog("[Content] %s", error.c_str());
+        return false;
+    }
+    const auto& package = Overhaul::package();
+    if (!package.root.empty()) {
+        printlog("[Content] Mounted %s (schema 5, API 3, files=%zu, definitions=%zu, Lua scripts=%zu, abilities=%zu)",
+            package.root.c_str(), package.files.size(), package.definitions.size(), package.scripts.size(),
+            package.abilities.size() + package.nativeAbilities.size());
     }
 
 	if ( !PHYSFS_mount(datadir, NULL, 1) )
@@ -133,8 +139,9 @@ bool remountBaseDataFolders() {
 #else
     // first unmount everything.
     bool success = true;
-	char** i;
-	for ( i = PHYSFS_getSearchPath(); *i != NULL; i++ ) {
+	char** paths = PHYSFS_getSearchPath();
+	if ( !paths ) { return false; }
+	for ( char** i = paths; *i != NULL; i++ ) {
         if ( PHYSFS_unmount(*i) == 0 ) {
             success = false;
             printlog("[%s] unsuccessfully removed from the search path.\n", *i);
@@ -142,7 +149,7 @@ bool remountBaseDataFolders() {
             printlog("[%s] is removed from the search path.\n", *i);
         }
 	}
-	PHYSFS_freeList(*i);
+	PHYSFS_freeList(paths);
  
     // then mount base data folders
     success = mountBaseDataFolders() ? success : false;
@@ -571,7 +578,7 @@ int initApp(char const * const title, int fullscreen)
 		printlog("failed to identify any sprites in sprites.txt\n");
 		return 6;
 	}
-	sprites = (SDL_Surface**) malloc(sizeof(SDL_Surface*)*numsprites);
+	sprites = (SDL_Surface**) malloc(sizeof(SDL_Surface*)*(numsprites + 2));
 	fp = openDataFile("images/sprites.txt", "rb");
 	for ( int c = 0; !fp->eof(); c++ )
 	{
@@ -591,6 +598,8 @@ int initApp(char const * const title, int fullscreen)
 	}
 	FileIO::close(fp);
 
+	extern void registerRallySprites();
+	registerRallySprites();
 	updateLoadingScreen(15);
 	doLoadingScreen();
 
@@ -724,7 +733,17 @@ int initApp(char const * const title, int fullscreen)
 		modelFileNames.clear();
 #endif
 
-		models = (voxel_t**) malloc(sizeof(voxel_t*)*nummodels);
+		namespace skins = Overhaul::MonsterSkins;
+		skins::firstModel() = -1;
+#ifndef EDITOR
+		if ( Overhaul::package().files.count(skins::path(0)) )
+		{
+			skins::firstModel() = nummodels;
+			nummodels += skins::count;
+
+		}
+#endif
+		models = (voxel_t**) calloc(nummodels, sizeof(voxel_t*));
 		fp = openDataFile(modelsDirectory.c_str(), "rb");
 		for ( int c = 0; !fp->eof(); c++ )
 		{
@@ -763,6 +782,23 @@ int initApp(char const * const title, int fullscreen)
 			}
 			modelFileNames[c] = filename;
 #endif
+		}
+		if ( skins::firstModel() >= 0 )
+		{
+			for ( int i = 0; i < skins::count; ++i )
+			{
+				auto name = skins::path(i).substr(5); // mounted at the game root
+				auto& model = models[skins::firstModel() + i];
+				model = loadVoxel(&name[0]);
+				if ( !model )
+				{
+					printlog("Failed to load monster skin %s", name.c_str());
+					FileIO::close(fp);
+					loading_done = true;
+					return 12;
+				}
+			}
+			printlog("Loaded %d monster skin models", skins::count);
 		}
 		updateLoadingScreen(30);
 		generatePolyModels(0, nummodels, false);

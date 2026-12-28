@@ -26,6 +26,7 @@ function Get-VerifiedDownload($Package, [string]$Name) {
 }
 
 [void][IO.Directory]::CreateDirectory($cache)
+Get-VerifiedDownload $lock.lua ([IO.Path]::GetFileName($lock.lua.url))
 foreach ($a in $lock.archives) { Get-VerifiedDownload $a "$($a.name).zip" }
 foreach ($h in $lock.headers) { Get-VerifiedDownload $h ([IO.Path]::GetFileName($h.path)) }
 Write-Host 'All dependency downloads verified.'

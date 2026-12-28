@@ -3407,6 +3407,7 @@ void setupSpells()   ///TODO: Verify this function.
 		"spell_sanctuary");
 	spell->rangefinder = SpellRangefinderType::RANGEFINDER_TOUCH_FLOOR_TILE;
 
+	createSimpleSpell(SPELL_RALLY, 0, 20, 20, 1, 0, 10 * TICKS_PER_SECOND, "spell_rally");
 	spellElementConstructor(SPELL_HOLY_BEAM,
 		1,		// mana
 		1,		// base mana

@@ -98,7 +98,7 @@ extern real_t time_diff;
 extern real_t t, ot, frameval[AVERAGEFRAMES];
 extern Uint32 cycles, pingtime;
 extern real_t fps;
-static const int NUMCLASSES = 26;
+static const int NUMCLASSES = 28;
 #define NUMRACES 18
 #define NUMPLAYABLERACES 14
 extern char address[64];
@@ -159,37 +159,12 @@ enum PlayerClasses : int
 	CLASS_SAPPER,
 	CLASS_SCION,
 	CLASS_HERMIT,
-	CLASS_PALADIN
+	CLASS_PALADIN,
+	CLASS_COOK,
+	CLASS_CAPTAIN
 };
 
-static const std::vector<std::string> playerClassInternalNames = {
-	"class_barbarian",
-	"class_warrior",
-	"class_healer",
-	"class_rogue",
-	"class_wanderer",
-	"class_cleric",
-	"class_merchant",
-	"class_wizard",
-	"class_arcanist",
-	"class_joker",
-	"class_sexton",
-	"class_ninja",
-	"class_monk",
-	"class_conjurer",
-	"class_accursed",
-	"class_mesmer",
-	"class_brewer",
-	"class_machinist",
-	"class_punisher",
-	"class_shaman",
-	"class_hunter",
-	"class_bard",
-	"class_sapper",
-	"class_scion",
-	"class_hermit",
-	"class_paladin"
-};
+#include "content/ClassNames.hpp"
 
 static const int CLASS_SHAMAN_NUM_STARTING_SPELLS = 15;
 
