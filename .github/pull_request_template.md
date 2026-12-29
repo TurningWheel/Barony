@@ -8,8 +8,8 @@ Describe the public API or protocol changes here. Record private content revisio
 - [ ] Reviewed all changed paths and any AI-generated changes against AGENTS.md and TEAM.md
 - [ ] Coordinated shared files, IDs and interfaces with affected teammates
 - [ ] Checked for sensitive files, credentials, purchased assets and unrelated changes
-- [ ] Codex reviewed the final diff, resolved conflicts and verified required CI
-- [ ] Codex reported significant risks, unverified behavior and rollback steps before approval
+- [ ] An approved AI assistant reviewed the final diff, resolved conflicts and verified required CI
+- [ ] The assistant reported significant risks, unverified behavior and rollback steps before approval
 
 Authors may approve and merge their own PRs after checks pass where repository rules permit. Independent review is optional and encouraged for complex changes.
 
