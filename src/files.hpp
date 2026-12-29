@@ -289,7 +289,8 @@ extern char datadir[PATH_MAX]; //PATH_MAX as defined in main.hpp -- maybe define
 extern char outputdir[PATH_MAX];
 void glLoadTexture(SDL_Surface* image, int texnum);
 SDL_Surface* loadImage(char const * const filename);
-voxel_t* loadVoxel(char* filename2);
+voxel_t* loadVoxel(char* filename2, bool baseGame = false); // baseGame skips mounted overlays
+void applyPackageModels();
 bool verifyMapHash(const char* filename, int hash, bool* fileExistsInTable = nullptr);
 int loadMap(const char* filename, map_t* destmap, list_t* entlist, list_t* creatureList, int *checkMapHash = nullptr);
 int loadConfig(char* filename);

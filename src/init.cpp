@@ -749,7 +749,12 @@ int initApp(char const * const title, int fullscreen)
 		{
 			char name[128];
 			fp->gets2(name, 128);
+#ifndef EDITOR
+			// Keep package replacements out of the cache. applyPackageModels loads them below.
+			models[c] = loadVoxel(name, Overhaul::package().files.count(std::string("game/") + name) != 0);
+#else
 			models[c] = loadVoxel(name);
+#endif
 			if ( models[c] == NULL )
 			{
 				printlog("warning: failed to load '%s' listed at line %d in models.txt\n", name, c + 1);
@@ -802,6 +807,7 @@ int initApp(char const * const title, int fullscreen)
 		}
 		updateLoadingScreen(30);
 		generatePolyModels(0, nummodels, false);
+		applyPackageModels();
 		FileIO::close(fp);
 		updateLoadingScreen(60);
 

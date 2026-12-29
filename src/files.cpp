@@ -10,6 +10,7 @@
 -------------------------------------------------------------------------------*/
 
 #include "main.hpp"
+#include "content/ContentManager.hpp"
 #include "content/MonsterSkins.hpp"
 
 #include <sys/types.h>
@@ -2320,7 +2321,7 @@ SDL_Surface* loadImage(char const * const filename)
 
 -------------------------------------------------------------------------------*/
 
-voxel_t* loadVoxel(char* filename)
+voxel_t* loadVoxel(char* filename, bool baseGame)
 {
 	//char filename2[1024];
 	File* file;
@@ -2330,7 +2331,7 @@ voxel_t* loadVoxel(char* filename)
 	{
 		//bool has_ext = strstr(filename, ".vox") == NULL;
 		//snprintf(filename2, 1024, "%s%s", filename, has_ext ? "" : ".vox");
-		const char* path = PHYSFS_getRealDir(filename);
+		const char* path = baseGame ? datadir : PHYSFS_getRealDir(filename);
 		if ( !path ) {
 			printlog("error: loadVoxel could not find file: %s", filename);
 			return nullptr;
@@ -4146,7 +4147,16 @@ static Uint32 cachedModelCount()
 	return first < 0 ? nummodels : static_cast<Uint32>(first);
 }
 
+// Base models replaced by the package share their index with the stock mesh.
+// Once one is active the meshes in memory no longer describe the base game.
+static bool packageModelsApplied = false;
+
 void saveModelCache() {
+	if ( packageModelsApplied )
+	{
+		printlog("[MODEL CACHE]: Package models are active, keeping the existing cache.");
+		return;
+	}
 	File* model_cache;
 	const std::string cache_path = std::string(outputdir) + "/models.cache";
 	if (model_cache = openDataFile(cache_path.c_str(), "wb")) {
@@ -5236,6 +5246,50 @@ void generatePolyModels(int start, int end, bool forceCacheRebuild)
         greatest = std::max(greatest, polymodels[c].numfaces);
     }
     printlog("greatest number of faces on any model: %lld", greatest);
+}
+
+// The cache supplies stock meshes. Rebuild only the models the package replaces.
+// Call after generating the full set and before uploading vertex buffers.
+void applyPackageModels()
+{
+#ifndef EDITOR
+	const auto& files = Overhaul::package().files;
+	const char* listDirectory = PHYSFS_getRealDir("models/models.txt");
+	if ( files.empty() || !listDirectory ) { return; }
+	const std::string list = std::string(listDirectory) + PHYSFS_getDirSeparator() + "models/models.txt";
+	File* fp = openDataFile(list.c_str(), "rb");
+	if ( !fp ) { return; }
+
+	const bool oldModelCache = useModelCache;
+	useModelCache = false;
+	int count = 0;
+	char name[128];
+	for ( int c = 0; !fp->eof() && c < static_cast<int>(cachedModelCount()); ++c )
+	{
+		fp->gets2(name, sizeof(name));
+		if ( !files.count(std::string("game/") + name) ) { continue; }
+		voxel_t* model = loadVoxel(name);
+		if ( !model )
+		{
+			printlog("warning: failed to load package model '%s'", name);
+			continue;
+		}
+		if ( models[c] )
+		{
+			free(models[c]->data);
+			free(models[c]);
+		}
+		models[c] = model;
+		free(polymodels[c].faces);
+		polymodels[c].faces = nullptr;
+		packageModelsApplied = true;
+		generatePolyModels(c, c + 1, true);
+		++count;
+	}
+	FileIO::close(fp);
+	useModelCache = oldModelCache;
+	if ( count ) { printlog("[Content] Applied %d package models", count); }
+#endif
 }
 
 void reloadModels(int start, int end) {

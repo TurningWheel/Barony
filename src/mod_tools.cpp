@@ -11755,6 +11755,7 @@ void Mods::unloadMods(bool force)
 			free(polymodels);
 			polymodels = nullptr;
 			generatePolyModels(0, nummodels, false);
+			applyPackageModels();
 			Mods::modelsListRequiresReloadUnmodded = false;
 		}
 		Mods::modelsListModifiedIndexes.clear();
